@@ -12,7 +12,7 @@
       this.timeout = o.timeout || 4500;
       this.scores = {};
       this.controllers = [];
-      try { const scores = JSON.parse(this.storage.getItem('jdz_audio_routes_v1') || '{}');
+      try { const scores = JSON.parse(this.storage.getItem('jdz_audio_routes_v2') || '{}');
         if (scores && typeof scores === 'object') for (const [host, value] of Object.entries(scores)) {
           if (this.hosts.includes(host) && value && Number.isFinite(value.ms) && value.ms > 0 && Number.isFinite(value.at)) this.scores[host] = value;
         }
@@ -52,13 +52,15 @@
         const timer = setTimeout(() => controller.abort(), this.timeout);
         let response;
         try {
-          response = await this.fetch(u, {headers:{Range:'bytes=0-16383'}, credentials:'omit', signal:controller.signal});
+          response = await this.fetch(u, {headers:{Range:'bytes=0-65535'}, credentials:'omit', signal:controller.signal});
           const range = response.headers.get('Content-Range') || '';
           const length = Number(response.headers.get('Content-Length'));
-          if (response.status !== 206 || !/^bytes 0-\d+\/\d+$/.test(range) || /text\/html/.test(response.headers.get('Content-Type') || '') || length > 16384) throw Error('invalid media probe');
+          if (response.status !== 206 || (range && !/^bytes 0-\d+\/\d+$/.test(range)) || /text\/html/.test(response.headers.get('Content-Type') || '') || length > 65536) throw Error('invalid media probe');
           const bytes = new Uint8Array(await response.arrayBuffer());
           const match = /^bytes 0-(\d+)\/(\d+)$/.exec(range);
-          if (!bytes.length || bytes.length > 16384 || bytes.length !== Number(match[1]) + 1 || bytes[0] === 60) throw Error('invalid media bytes');
+          const marker = String.fromCharCode(...bytes.slice(0,4));
+          const audioHeader = marker.startsWith('ID3') || (bytes[0] === 255 && (bytes[1] & 224) === 224) || ['OggS','fLaC','RIFF'].includes(marker) || String.fromCharCode(...bytes.slice(4,8)) === 'ftyp';
+          if (!bytes.length || bytes.length > 65536 || (match && bytes.length !== Number(match[1]) + 1) || !audioHeader) throw Error('invalid media bytes');
           if (this.controllers !== controllers) return;
           this.scores[new URL(u).origin] = {ms:Math.max(1,this.now()-start), at:this.now()};
         } catch (_) {
@@ -67,7 +69,7 @@
       }));
       if (this.controllers === controllers) {
         this.controllers = [];
-        try { this.storage.setItem('jdz_audio_routes_v1', JSON.stringify(this.scores)); } catch (_) {}
+        try { this.storage.setItem('jdz_audio_routes_v2', JSON.stringify(this.scores)); } catch (_) {}
       }
       return this.order(original);
     }
@@ -976,7 +978,7 @@
   /* ---------- 播放器 ---------- */
   const audio = $('#audio');
   const cur = { a: null, i: -1 };
-  const routes = new window.JDZAudioRouter(['https://audio.1500089.xyz', 'https://audio.250348.xyz', 'https://mirror1.250348.xyz', 'https://mirror2.1500089.xyz']);
+  const routes = new window.JDZAudioRouter(["https://mirror5.250348.xyz", "https://mirror4.1500089.xyz", "https://mirror2.1500089.xyz", "https://mirror3.250348.xyz", "https://mirror1.250348.xyz", "https://audio.1500089.xyz", "https://audio.250348.xyz"]);
   let routeToken = 0, routeTimer;
   function clearRouteTimer() { clearTimeout(routeTimer); }
   function armRouteTimer() {
