@@ -916,7 +916,6 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .hero-fg {
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: url("assets/hero-fg.png") right center / cover no-repeat;
-  background-image: image-set(url("assets/hero-fg-lossless.webp") type("image/webp"), url("assets/hero-fg.png") type("image/png"));
 }
 .hero-sun {
   position: absolute; z-index: 1; pointer-events: none;
