@@ -5,7 +5,21 @@
 (function () {
   'use strict';
 
-  const D = window.SITE_DATA || { site: {}, categories: [], albums: [], qa: [] };
+  function unpackSiteData(data) {
+    if (data.codec !== 'jdz-compact-1') return data;
+    const encodeName = text => encodeURIComponent(text).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+    for (const album of data.albums || []) {
+      if (!album.ub) continue;
+      for (const item of album.items || []) {
+        if ((item.u || '').startsWith('@.')) item.u = album.ub + encodeName(item.n + item.u.slice(1));
+        else if ((item.u || '').startsWith('#')) item.u = album.ub + item.u.slice(1);
+      }
+      delete album.ub;
+    }
+    delete data.codec;
+    return data;
+  }
+  const D = unpackSiteData(window.SITE_DATA || { site: {}, categories: [], albums: [], qa: [] });
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const app = $('#app');

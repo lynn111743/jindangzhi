@@ -276,6 +276,7 @@ body.search-open .search-layer { opacity: 1; pointer-events: auto; }
 .hero-bg {
   position: absolute; inset: -5% -3%; z-index: 0;
   background: url("assets/hero.jpg") right center / cover no-repeat;
+  background-image: image-set(url("assets/hero.webp") type("image/webp"), url("assets/hero.jpg") type("image/jpeg"));
   will-change: transform;
   animation: heroBreath 18s ease-in-out infinite alternate;
 }
@@ -679,6 +680,7 @@ body.search-open .search-layer { opacity: 1; pointer-events: auto; }
 .page-head::after {
   content: ""; position: absolute; right: -40px; top: 0; bottom: 0; width: 55%;
   background: url("assets/hero.jpg") right 30% / cover no-repeat;
+  background-image: image-set(url("assets/hero.webp") type("image/webp"), url("assets/hero.jpg") type("image/jpeg"));
   opacity: .5; mask-image: linear-gradient(90deg, transparent, #000 60%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%);
   pointer-events: none;
 }
@@ -916,6 +918,7 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .hero-fg {
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: url("assets/hero-fg.png") right center / cover no-repeat;
+  background-image: image-set(url("assets/hero-fg.webp") type("image/webp"), url("assets/hero-fg.png") type("image/png"));
 }
 .hero-sun {
   position: absolute; z-index: 1; pointer-events: none;
