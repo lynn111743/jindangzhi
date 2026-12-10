@@ -7,6 +7,20 @@
   <meta name="description" content="今當知 · 毗尼学处。二部律师佛教戒律讲录、律藏大典、问答合集，毗尼住世，正法久住。">
   <title>今當知 · 毗尼学处</title>
   <link rel="stylesheet" href="style.css?v=20261209">
+  <script>
+(function(){
+  if(location.protocol!=='https:'||!['250348.xyz','mirror1.250348.xyz','mirror2.1500089.xyz'].includes(location.hostname))return;
+  var u=new URL(location.href),via=(u.searchParams.get('_jdz_via')||'').split(',').filter(Boolean),current=location.hostname;
+  if(via.includes(current)||via.length>=2)return;
+  var done=false,ready=false,best='',hosts=['https://mirror1.250348.xyz','https://mirror2.1500089.xyz'];
+  function attempt(){if(done||!ready||!best||window.SITE_DATA)return;done=true;u.hostname=new URL(best).hostname;u.searchParams.set('_jdz_via',via.concat(current).join(','));location.replace(u.href);}
+  setTimeout(function(){ready=true;attempt();},3500);
+  hosts.filter(function(h){return h!==location.origin&&!via.includes(new URL(h).hostname);}).forEach(function(h){
+    var c=new AbortController(),t=setTimeout(function(){c.abort();},4500);
+    fetch(h+'/__health',{signal:c.signal,credentials:'omit',cache:'no-store'}).then(function(r){if(!r.ok)throw Error();return r.json();}).then(function(v){if(v.service==='jdz-mirror'&&!best){best=h;attempt();}}).catch(function(){}).finally(function(){clearTimeout(t);});
+  });
+})();
+  </script>
 </head>
 <body>
   <!-- 顶部导航 -->
@@ -103,6 +117,6 @@
 
   <script src="data.js"></script>
   <script src="assets/home-verses.js?v=20261209"></script><script src="assets/book-cover.js?v=20261209"></script>
-  <script src="app.js?v=20261209"></script>
+  <script src="app.js?v=20261211-routes1"></script>
 </body>
 </html>

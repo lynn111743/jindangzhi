@@ -1,3 +1,80 @@
+(function (root) {
+  'use strict';
+  class AudioRouter {
+    constructor(hosts, options) {
+      const o = options || {};
+      this.hosts = hosts;
+      this.fetch = o.fetch || root.fetch.bind(root);
+      this.now = o.now || Date.now;
+      this.storage = o.storage;
+      if (!this.storage) try { this.storage = root.localStorage; } catch (_) {}
+      if (!this.storage) this.storage = {getItem:()=>null, setItem:()=>{}};
+      this.timeout = o.timeout || 4500;
+      this.scores = {};
+      this.controllers = [];
+      try { const scores = JSON.parse(this.storage.getItem('jdz_audio_routes_v1') || '{}');
+        if (scores && typeof scores === 'object') for (const [host, value] of Object.entries(scores)) {
+          if (this.hosts.includes(host) && value && Number.isFinite(value.ms) && value.ms > 0 && Number.isFinite(value.at)) this.scores[host] = value;
+        }
+      } catch (_) {}
+    }
+    candidates(original) {
+      let u;
+      try { u = new URL(original); } catch (_) { return [original]; }
+      if (![...this.hosts, 'https://archive.org'].includes(u.origin) || !u.pathname.startsWith('/download/')) return [original];
+      const urls = this.hosts.map(h => h + u.pathname + u.search);
+      if (!urls.includes(original) && u.origin !== 'https://archive.org') urls.unshift(original);
+      urls.push('https://archive.org' + u.pathname + u.search);
+      return [...new Set(urls)];
+    }
+    order(original) {
+      const urls = this.candidates(original);
+      return urls.map((u, index) => {
+        const s = this.scores[new URL(u).origin];
+        const fresh = s && this.now() - s.at < 300000;
+        return {u, index, score: fresh ? s.ms : 100000 + index};
+      }).sort((a,b) => a.score - b.score || a.index - b.index).map(x => x.u);
+    }
+    cancel() { this.controllers.forEach(c => c.abort()); this.controllers = []; }
+    async rank(original) {
+      this.cancel();
+      const urls = this.candidates(original).filter(u => new URL(u).origin !== 'https://archive.org');
+      if (urls.length < 2) return this.order(original);
+      const recent = urls.every(u => {
+        const s = this.scores[new URL(u).origin];
+        return s && this.now() - s.at < 300000;
+      });
+      if (recent) return this.order(original);
+      const controllers = urls.map(() => new AbortController());
+      this.controllers = controllers;
+      await Promise.all(urls.map(async (u, i) => {
+        const controller = controllers[i], start = this.now();
+        const timer = setTimeout(() => controller.abort(), this.timeout);
+        let response;
+        try {
+          response = await this.fetch(u, {headers:{Range:'bytes=0-16383'}, credentials:'omit', signal:controller.signal});
+          const range = response.headers.get('Content-Range') || '';
+          const length = Number(response.headers.get('Content-Length'));
+          if (response.status !== 206 || !/^bytes 0-\d+\/\d+$/.test(range) || /text\/html/.test(response.headers.get('Content-Type') || '') || length > 16384) throw Error('invalid media probe');
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          const match = /^bytes 0-(\d+)\/(\d+)$/.exec(range);
+          if (!bytes.length || bytes.length > 16384 || bytes.length !== Number(match[1]) + 1 || bytes[0] === 60) throw Error('invalid media bytes');
+          if (this.controllers !== controllers) return;
+          this.scores[new URL(u).origin] = {ms:Math.max(1,this.now()-start), at:this.now()};
+        } catch (_) {
+          if (response && response.body) try { await response.body.cancel(); } catch (_) {}
+        } finally { clearTimeout(timer); }
+      }));
+      if (this.controllers === controllers) {
+        this.controllers = [];
+        try { this.storage.setItem('jdz_audio_routes_v1', JSON.stringify(this.scores)); } catch (_) {}
+      }
+      return this.order(original);
+    }
+  }
+  root.JDZAudioRouter = AudioRouter;
+})(typeof window === 'undefined' ? globalThis : window);
+
 /* ==========================================================
    今當知 · 二部律师法宝流通 —— 新版前端逻辑
    纯静态、无依赖；数据来自 data.js（window.SITE_DATA）
@@ -899,22 +976,59 @@
   /* ---------- 播放器 ---------- */
   const audio = $('#audio');
   const cur = { a: null, i: -1 };
+  const routes = new window.JDZAudioRouter(['https://audio.1500089.xyz', 'https://audio.250348.xyz', 'https://mirror1.250348.xyz', 'https://mirror2.1500089.xyz']);
+  let routeToken = 0, routeTimer;
+  function clearRouteTimer() { clearTimeout(routeTimer); }
+  function armRouteTimer() {
+    clearRouteTimer();
+    const token = routeToken, source = audio.src;
+    routeTimer = setTimeout(() => {
+      if (token === routeToken && audio.src === source && !audio.paused && !audio.ended && !seeking) switchRoute();
+    }, audio.readyState < 2 ? 8000 : 12000);
+  }
+  function loadRoute(url, pos) {
+    clearRouteTimer();
+    const token = routeToken;
+    if (cur.metadata) audio.removeEventListener('loadedmetadata', cur.metadata);
+    const metadata = function () {
+      audio.removeEventListener('loadedmetadata', metadata);
+      if (token !== routeToken || audio.src !== url) return;
+      if (pos > 0 && Number.isFinite(audio.duration)) audio.currentTime = Math.min(pos, Math.max(0, audio.duration - 0.1));
+      audio.playbackRate = speed;
+    };
+    cur.metadata = metadata;
+    audio.addEventListener('loadedmetadata', metadata);
+    cur.tried.add(url); audio.src = url; audio.playbackRate = speed;
+    audio.play().catch(() => {}); armRouteTimer();
+  }
+  function switchRoute() {
+    if (!cur.a) return;
+    const it = cur.a.items[cur.i], next = routes.order(it.u).find(url => !cur.tried.has(url));
+    clearRouteTimer();
+    if (!next) { toast('音频暂时无法加载，请稍后再试'); return; }
+    const pos = Math.max(cur.resume || 0, Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
+    cur.resume = pos; loadRoute(next, pos); toast('正在切换备用线路……');
+  }
+  audio.addEventListener('playing', clearRouteTimer);
+  audio.addEventListener('waiting', () => { if (!audio.paused) armRouteTimer(); });
+  audio.addEventListener('stalled', () => { if (!audio.paused) armRouteTimer(); });
+  audio.addEventListener('pause', clearRouteTimer);
+
   const speeds = [1, 1.25, 1.5, 2, 0.75];
   let speed = store.get('speed', 1);
   document.body.classList.add('paused');
 
   function playTrack(a, idx, startAt) {
     const it = a.items[idx]; if (!it || !it.u) return;
-    cur.a = a; cur.i = idx; cur.fallback = false;
-    audio.src = it.u;
-    audio.playbackRate = speed;
+    const token = ++routeToken;
+    routes.cancel(); cur.a = a; cur.i = idx; cur.tried = new Set();
     const pos = startAt != null ? startAt : (store.get('pos', {})[it.key] || 0);
-    audio.addEventListener('loadedmetadata', function once() {
-      audio.removeEventListener('loadedmetadata', once);
-      if (pos > 5 && pos < audio.duration - 10) { audio.currentTime = pos; toast('已从上次位置 ' + fmtTime(pos) + ' 继续'); }
-      audio.playbackRate = speed;
-    });
-    audio.play().catch(() => { });
+    cur.resume = pos; loadRoute(routes.order(it.u)[0], pos);
+    routes.rank(it.u).then(order => {
+      if (token !== routeToken || audio.paused || audio.readyState >= 2) return;
+      const fastest = order.find(url => !cur.tried.has(url));
+      if (fastest && fastest === order[0]) loadRoute(fastest, Math.max(cur.resume || 0, audio.currentTime || 0));
+    }).catch(() => {});
     $('#playerTitle').textContent = it.n;
     $('#playerSub').textContent = a.title + (it.c && it.c !== a.title ? ' · ' + it.c : '');
     document.body.classList.add('has-player');
@@ -944,18 +1058,11 @@
   audio.addEventListener('play', () => document.body.classList.remove('paused'));
   audio.addEventListener('pause', () => { document.body.classList.add('paused'); savePos(); });
   audio.addEventListener('ended', () => { savePos(0); step(1); });
-  audio.addEventListener('error', () => {
-    if (!cur.a) return;
-    const it = cur.a.items[cur.i];
-    if (!cur.fallback && it.u.startsWith(AUDIO_HOST)) {
-      cur.fallback = true; const t = audio.currentTime;
-      audio.src = RAW_HOST + it.u.slice(AUDIO_HOST.length); audio.currentTime = t; audio.play().catch(() => { });
-      toast('正在切换备用线路……');
-    } else toast('音频暂时无法加载，请稍后再试');
-  });
+  audio.addEventListener('error', () => { if (audio.error && cur.a) switchRoute(); });
   let lastSave = 0;
   audio.addEventListener('timeupdate', () => {
     const d = audio.duration || 0, t = audio.currentTime;
+    if (cur.a && audio.readyState >= 1 && Number.isFinite(t)) cur.resume = t;
     if (!seeking) {
       $('#progressBar').style.width = d ? (t / d * 100) + '%' : '0';
       $('#seek').value = d ? Math.round(t / d * 1000) : 0;
@@ -988,7 +1095,7 @@
   const showSpeed = () => speedBtn.textContent = (speed % 1 ? String(speed) : speed.toFixed(1)) + '×';
   showSpeed();
   speedBtn.onclick = () => { speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length]; audio.playbackRate = speed; store.set('speed', speed); showSpeed(); toast('播放速度 ' + speedBtn.textContent); };
-  $('#closePlayer').onclick = () => { audio.pause(); document.body.classList.remove('has-player'); document.documentElement.style.setProperty('--player-h', '0px'); };
+  $('#closePlayer').onclick = () => { ++routeToken; routes.cancel(); clearRouteTimer(); audio.pause(); document.body.classList.remove('has-player'); document.documentElement.style.setProperty('--player-h', '0px'); };
   $('#playerInfo').onclick = () => { if (cur.a) location.hash = '#/a/' + enc(cur.a.id) + '?t=' + cur.i; };
   if ('mediaSession' in navigator) {
     const ms = navigator.mediaSession;
