@@ -1046,63 +1046,44 @@
 
   function renderDownloads() {
     document.title = '下载 · ' + (D.site.title || '以法相見');
-    const catalog = visibleAlbums.map(album => {
-      const media = [
-        ...album.playable.map(item => ({ name: item.n, url: audioDownloadUrl(item.u), type: '音频' })),
-        ...albumVideos(album).map(item => ({ name: item.name, url: audioDownloadUrl(item.url), type: '视频' }))
-      ].filter(item => item.url);
-      return { album, media };
-    }).filter(entry => entry.media.length);
+    const available = visibleAlbums.filter(album => album.playable.length || albumVideos(album).length);
+    const grouped = FOUR_CATS.map(category => {
+      const entries = available.filter(album => album.cat === category);
+      return `<section class="download-group" aria-label="${esc(category)}">
+        <h2>${esc(category)}</h2>
+        ${entries.length ? `<div class="track-list">${entries.map(album => {
+          const href = '#/a/' + enc(album.id.replace(/^jindangzhi_/, 'yifaxiangjian_'));
+          return `<div class="track"><div class="track-row download-row">
+            <div class="track-main"><a class="track-name" href="${href}">${esc(album.title)}</a></div>
+            <div class="download-package" data-package-id="${esc(album.id)}"><span>查询文件包…</span></div>
+          </div></div>`;
+        }).join('')}</div>` : '<p class="download-meta">暂无合集</p>'}
+      </section>`;
+    }).join('');
     app.innerHTML = `<div class="page-enter">
       ${pageHead([['#/', '首页']], '下载')}
-      <section class="section"><div class="wrap download-catalog">
-        <div class="download-filters">
-          <label>专栏<select id="downloadAlbum"><option value="">全部专栏</option>${catalog.map(({ album }) =>
-            `<option value="${esc(album.id)}">${esc(album.title)}</option>`).join('')}</select></label>
-          <label>查找音频或视频<input type="search" id="downloadSearch" placeholder="输入标题"></label>
-        </div>
-        <p id="downloadCount" class="download-count" role="status"></p>
-        <div id="downloadList" class="track-list"></div>
-        <button type="button" class="btn btn-ghost" id="downloadMore" hidden>显示更多</button>
-      </div></section>
+      <div class="section"><div class="wrap download-catalog">${grouped}</div></div>
     </div>`;
-    const select = $('#downloadAlbum'), input = $('#downloadSearch'), list = $('#downloadList');
-    const count = $('#downloadCount'), more = $('#downloadMore');
-    const pageSize = 60;
-    let results = [], shown = 0;
-
-    function appendResults() {
-      const page = results.slice(shown, shown + pageSize);
-      list.insertAdjacentHTML('beforeend', page.map(item => `<div class="track">
-        <div class="track-row download-row">
-          <div class="track-main"><div class="track-name">${esc(item.name)}</div>
-            <small class="download-meta">${esc(item.albumTitle)} · ${item.type}</small></div>
-          <a class="badge" href="${esc(item.url)}" download aria-label="下载${esc(item.name)}">下载</a>
-        </div></div>`).join(''));
-      shown += page.length;
-      more.hidden = shown >= results.length;
-    }
-
-    function update() {
-      const term = input.value.trim().toLowerCase();
-      results = catalog.filter(({ album }) => !select.value || select.value === album.id)
-        .flatMap(({ album, media }) => media
-          .filter(item => !term || item.name.toLowerCase().includes(term) || album.title.toLowerCase().includes(term))
-          .map(item => ({ ...item, albumTitle: album.title })));
-      shown = 0;
-      count.textContent = results.length ? `共 ${results.length} 项` : '没有可下载的文件';
-      list.replaceChildren();
-      appendResults();
-    }
-
-    select.addEventListener('change', update);
-    input.addEventListener('input', update);
-    more.addEventListener('click', () => {
-      const firstNew = shown;
-      appendResults();
-      list.querySelectorAll('a')[firstNew]?.focus();
-    });
-    update();
+    const rows = $$('.download-package');
+    const update = (catalog, unavailable) => {
+      rows.forEach(row => {
+        const entry = Object.hasOwn(catalog, row.dataset.packageId) ? catalog[row.dataset.packageId] : null;
+        const url = typeof entry?.url === 'string' && entry.url.startsWith('/media/packages/') ? entry.url : '';
+        if (!url || !(entry.size > 0)) {
+          row.textContent = unavailable ? '暂时无法获取' : '打包中';
+          return;
+        }
+        const size = entry.size >= 1e9 ? (entry.size / 1e9).toFixed(1) + ' GB' : (entry.size / 1e6).toFixed(1) + ' MB';
+        row.innerHTML = `<span class="download-meta">${size}</span><a class="badge" href="${esc(COLLECTION_R2 + url)}" download>整包下载</a>`;
+      });
+    };
+    fetch(COLLECTION_R2 + '/media/packages/catalog.json', {cache:'no-cache'})
+      .then(response => {
+        if (!response.ok) throw new Error('Could not load package catalog');
+        return response.json();
+      })
+      .then(catalog => update(catalog || {}, false))
+      .catch(() => update({}, true));
   }
 
   function trackHTML(a, it, no, q) {

@@ -1297,15 +1297,14 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 }
 
 .download-catalog { max-width: 980px; }
-.download-filters { display: flex; flex-wrap: wrap; gap: 14px; }
-.download-filters label { flex: 1 1 200px; min-width: 0; font-size: 14px; color: var(--ink-2); }
-.download-filters select, .download-filters input {
-  display: block; width: 100%; margin-top: 5px; padding: 9px 12px;
-  color: var(--ink); background: var(--paper); border: 1px solid var(--line); font: inherit;
-}
-.download-count { margin: 12px 0; color: var(--ink-3); }
+.download-group + .download-group { margin-top: 32px; }
+.download-group h2 { margin: 0 0 10px; font: 600 24px/1.35 var(--kai); color: var(--cinnabar); }
 .download-row .track-main { cursor: default; }
-.download-row .badge { flex: none; white-space: nowrap; }
+.download-row a.track-name:hover { color: var(--cinnabar); }
+.download-package { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: 13px; }
+.download-package .badge { white-space: nowrap; }
 .download-meta { color: var(--ink-3); }
-#downloadMore { margin-top: 16px; }
-#downloadMore[hidden] { display: none; }
+@media (max-width: 540px) {
+  .download-package { flex-direction: column; align-items: flex-end; }
+}
+
