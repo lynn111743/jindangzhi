@@ -441,7 +441,7 @@
     const resume = lt ? `<div class="resume reveal"><span class="tag">继续收听</span><span class="t">${esc(la.title)} · ${esc(lt.n)}</span><button class="btn btn-primary btn-sm" id="resumeBtn">${ICON.play} 续听</button></div>` : '';
     const catCards = cats.map((c, idx) => {
       const m = catMeta(c);
-      const cnt = c === QA_CAT ? qaCount + ' 则问答' : albums.filter(a => a.cat === c).length + ' 部 · ' + albums.filter(a => a.cat === c).reduce((s, a) => s + a.playable.length, 0) + ' 讲';
+      const cnt = c === QA_CAT ? albums.filter(a => a.cat === c).length + ' 部 · ' + qaCount + ' 则' : albums.filter(a => a.cat === c).length + ' 部 · ' + albums.filter(a => a.cat === c).reduce((s, a) => s + a.playable.length, 0) + ' 讲';
       return `<a class="cat-card reveal" style="--delay:${(idx * 0.07).toFixed(2)}s" href="${catHref(c)}" data-char="${esc(m.ch)}"><span class="cat-icon">${esc(m.ch)}</span><div><h3>${esc(c)}</h3><p>${esc(m.desc)}</p><p>${cnt}</p></div></a>`;
     }).join('');
     const blocks = cats.map(c => {
@@ -449,7 +449,7 @@
         const qaPlayable = visibleAlbums.filter(a => a.cat === QA_CAT);
         const cards = [];
         if (D.qa.length) {
-          cards.push(bookCard({ id: 'qa', title: '问答合集', color: 'c4' }, { reveal: true, delay: 0, href: '#/qa', meta: D.qa.length + ' 则问答' }));
+          cards.push(bookCard({ id: 'qa', title: '问答合集', color: 'c4' }, { reveal: true, delay: 0, href: '#/qa', meta: D.qa.length + ' 则' }));
         }
         qaPlayable.forEach((a, idx) => cards.push(bookCard(a, { reveal: true, delay: Math.min((idx + 1) * 0.06, 0.36) })));
         if (!cards.length) return '';
