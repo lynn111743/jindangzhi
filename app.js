@@ -755,7 +755,9 @@
       return `<li><details data-chapter-branch="${esc(node.g.name)}"${isOpen ? ' open' : ''}><summary><span class="chapter-chevron" aria-hidden="true">›</span>${link(node)}</summary><ul>${lectures(node)}${node.children.map(render).join('')}</ul></details></li>`;
     };
     const other = a.groups.findIndex(g => !g.name);
-    return `<a class="chapter-all ${selected < 0 ? 'active' : ''}" href="#/a/${enc(a.id)}"><span>全部篇章</span><small>${a.items.length || (materialCount('') ? materialCount('') + '份资料' : 0)}</small></a><ul class="chapter-tree">${roots.map(render).join('')}${other >= 0 ? render({ g: a.groups[other], index: other, children: [] }) : ''}</ul>`;
+    const flat = a.groups.length === 1 && !!a.groups[0].name && a.items.every(it => (it.c || '') === a.groups[0].name);
+    const allLink = flat ? '' : `<a class="chapter-all ${selected < 0 ? 'active' : ''}" href="#/a/${enc(a.id)}"><span>全部篇章</span><small>${a.items.length || (materialCount('') ? materialCount('') + '份资料' : 0)}</small></a>`;
+    return `${allLink}<ul class="chapter-tree">${roots.map(render).join('')}${other >= 0 ? render({ g: a.groups[other], index: other, children: [] }) : ''}</ul>`;
   }
   app.addEventListener('toggle', e => {
     const el = e.target;
@@ -826,7 +828,7 @@
         <div class="wrap"><div class="album-layout">
           <aside class="chapter-side"><h4>篇 章 目 录</h4><div id="chSide">${chLinks}</div></aside>
           <div class="album-main">
-            <div class="chapter-chips tree-mobile"><details><summary>篇章目录 · ${esc(ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : '全部篇章')}</summary><div id="chChips">${chLinks}</div></details></div>
+            <div class="chapter-chips tree-mobile"><details><summary>篇章目录 · ${esc(ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : (a.groups.length === 1 && a.groups[0].name ? a.groups[0].name.split(CHAPTER_SEP).pop() : '全部篇章'))}</summary><div id="chChips">${chLinks}</div></details></div>
             ${videoCount ? `<div class="qa-tabs" id="album-media-view" role="group" aria-label="媒体类型">
               <button type="button" data-album-view="audio" aria-pressed="true">音频</button>
               <button type="button" data-album-view="video" aria-pressed="false">视频（${videoCount}）</button>
@@ -856,7 +858,7 @@
       $('#filterInput').addEventListener('input', debounce(() => { albumState.filter = $('#filterInput').value.trim(); albumState.shown = PAGE; drawTracks(); }, 200));
     } else {
       if ($('#chSide')) $('#chSide').innerHTML = chLinks;
-      if ($('#chChips')) { $('#chChips').innerHTML = chLinks; $('.tree-mobile > details > summary').textContent = '篇章目录 · ' + (ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : '全部篇章'); }
+      if ($('#chChips')) { $('#chChips').innerHTML = chLinks; $('.tree-mobile > details > summary').textContent = '篇章目录 · ' + (ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : (a.groups.length === 1 && a.groups[0].name ? a.groups[0].name.split(CHAPTER_SEP).pop() : '全部篇章')); }
       const top = $('.album-layout').getBoundingClientRect().top + window.scrollY - 70;
       if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
     }
