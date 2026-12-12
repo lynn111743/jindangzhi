@@ -101,7 +101,7 @@
   function collectionPath(source) {
     if (typeof source !== 'string' || !source.startsWith(COLLECTION_R2 + '/')) return '';
     const path = source.slice(COLLECTION_R2.length);
-    return /^\/media\/(?:download\/)?(?:qa|topic)\//.test(path) ? path : '';
+    return /^\/media\/(?:download\/)?(?:qa|topic|albums)\//.test(path) ? path : '';
   }
   function collectionMediaUrl(source) {
     const path = collectionPath(source);
@@ -807,7 +807,7 @@
         return `<details style="margin:12px 0"><summary style="display:flex;align-items:center;gap:12px">${x.poster ? `<img loading="lazy" src="${esc(x.poster)}" alt="" style="width:108px;height:61px;object-fit:cover;border-radius:4px;flex:none">` : ''}<span>${esc(x.name)}</span> <small>${esc(x.chapter || '')}</small></summary><p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">查看／下载原稿</a></p></details>`;
       }
       const pdf = (x.docs || []).find(d => /\.pdf$/i.test(d.u || ''));
-      const dl = `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" download onclick="event.stopPropagation()">下载</a>`;
+      const dl = `<a class="badge" href="${esc(audioDownloadUrl(x.url))}" download onclick="event.stopPropagation()">下载</a>`;
       const text = (x.o || '').trim() ? renderReadingBlocks(null, x.o) : '';
       const frame = pdf ? `<iframe loading="lazy" src="${esc(collectionMediaUrl(pdf.u))}" title="${esc(pdf.n)}"></iframe>` : '';
       const inner = (text || frame)
@@ -1035,7 +1035,7 @@
     if (!source) return '';
     const content = 'https://erbulvshi.com/media/';
     const downloads = content + 'download/';
-    if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/')) {
+    if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/') || source.startsWith(content + 'albums/')) {
       return collectionMediaUrl(downloads + source.slice(content.length));
     }
     for (const library of [AUDIO_HOST, RAW_HOST]) {
@@ -1049,7 +1049,7 @@
     const catalog = visibleAlbums.map(album => {
       const media = [
         ...album.playable.map(item => ({ name: item.n, url: audioDownloadUrl(item.u), type: '音频' })),
-        ...albumVideos(album).map(item => ({ name: item.name, url: collectionMediaUrl(item.url), type: '视频' }))
+        ...albumVideos(album).map(item => ({ name: item.name, url: audioDownloadUrl(item.url), type: '视频' }))
       ].filter(item => item.url);
       return { album, media };
     }).filter(entry => entry.media.length);
