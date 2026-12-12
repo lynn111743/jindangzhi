@@ -1031,7 +1031,7 @@
         <span class="track-no">${no}</span>
         ${it.u ? `<button class="track-play" data-act="play" aria-label="播放">${ICON.play}</button>` : `<span class="track-play" style="opacity:.35">文</span>`}
         <div class="track-main" data-act="${it.u ? 'play' : 'text'}">
-          <div class="track-name">${hl(it.n, q)}</div>
+          <div class="track-name">${hl(it.n, q)}${it.u ? '' : '<span class="track-no-audio">无音频</span>'}</div>
           <div class="track-sub">${badges}</div>
         </div>
       </div>${videoBody}${body}
