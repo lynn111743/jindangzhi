@@ -725,7 +725,7 @@
   /* ---------- 分类页 ---------- */
   function renderCategory(c) {
     const list = visibleAlbums.filter(a => a.cat === c);
-    document.title = c + ' · 以法相見';
+    document.title = '毗尼学处 · ' + (D.site.title || '以法相見');
     const n = list.reduce((s, a) => s + a.playable.length, 0);
     app.innerHTML = `<div class="page-enter">
       ${pageHead([['#/', '首页']], c, `<span>共 <b>${list.length}</b> 部</span><span><b>${n}</b> 讲音声</span><span>${esc(catMeta(c).desc)}</span>`)}
@@ -826,7 +826,7 @@
     return `${tight}<section class="pdf-panel"><h4>${esc(heading)}</h4>${body}</section>`;
   }
     function renderAlbum(a, chIdx, focusIdx, keepScroll) {
-    document.title = a.title + ' · 以法相見';
+    document.title = '毗尼学处 · ' + (D.site.title || '以法相見');
     const availableVideos = albumVideos(a);
     const videoCount = availableVideos.length;
     const ch = chIdx != null && chIdx !== '' && a.groups[+chIdx] ? +chIdx : -1;
@@ -1148,7 +1148,7 @@
 
   /* ---------- 问答 ---------- */
   function renderQA(sub, focusId) {
-    document.title = '问答 · 以法相見';
+    document.title = '毗尼学处 · ' + (D.site.title || '以法相見');
     const subs = [...new Set(D.qa.map(x => x.sub))];
     const cur = sub && subs.includes(sub) ? sub : '';
     const intro = catMeta(QA_CAT).desc;
@@ -1190,7 +1190,7 @@
   /* ---------- 搜索 ---------- */
   function renderSearch(q) {
     q = (q || '').trim();
-    document.title = '搜索：' + q + ' · 以法相見';
+    document.title = '毗尼学处 · ' + (D.site.title || '以法相見');
     const lq = q.toLowerCase();
     const inAlbums = q ? visibleAlbums.filter(a => a.title.toLowerCase().includes(lq)) : [];
     const tracks = [];
