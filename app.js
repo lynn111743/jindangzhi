@@ -894,7 +894,7 @@
     if (focusIdx != null) {
       const mob = $('.tree-mobile > details'); if (mob) mob.open = false;
       const el = $(`.track[data-idx="${+focusIdx}"]`);
-      if (el) { const it = a.items[+focusIdx]; updateReadRow(a, +focusIdx, (readingStates.get(it.key) || {}).type || (hasOriginalReading(originalFor(a, it)) ? 'original' : 'transcript'), true); focusTrackElement(el); }
+      if (el) { focusTrackElement(el); }
     }
   }
   function focusTrackElement(el) {
