@@ -454,7 +454,7 @@
     return esc(s).replace(/\s*·\s*/g, '<span class="dot">·</span>');
   }
   function renderHome() {
-    document.title = (D.site.title || '以法相見') + ' · 毗尼学处';
+    document.title = '毗尼学处 · ' + (D.site.title || '以法相見');
     const last = store.get('last');
     const la = last && albumById[last.a];
     const lt = la && la.items[last.i];
