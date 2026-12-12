@@ -74,6 +74,9 @@ return {render};
     visit('');
     return paths;
   }
+  function originalLabel(a) {
+    return a.cat === '经部' || a.cat === '律部' ? '法本' : '原文';
+  }
   function originalFor(a, it) {
     if ((it.o || '').trim() || (it.ob || []).length) return { text: it.o || '', source: it.os || '', blocks: it.ob || [] };
     let path = it.c || '';
@@ -762,18 +765,19 @@ return {render};
     e.preventDefault(); e.stopImmediatePropagation(); moveGallery(e.target.closest('.reading-gallery'), e.key === 'ArrowLeft' ? -1 : 1);
   });
   function trackHTML(a, it, no, q) {
+    const label = originalLabel(a);
     const original = originalFor(a, it), hasOriginal = !!(original.text.trim() || original.blocks.length), hasText = !!((it.t || '').trim() || (it.tb || []).length), imgs = it.i || [];
     const state = readingStates.get(it.key) || { open: false, type: hasOriginal ? 'original' : hasText ? 'transcript' : 'images' };
     const panelId = a.id + '-reading-' + it.idx;
     const badges = [
       it.s ? `<span>${estDur(it.s)}</span>` : '',
-      `<button class="badge reading-tab" data-act="read-original" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'original'}" aria-pressed="${state.open && state.type === 'original'}"${hasOriginal ? '' : ' disabled title="原文待补"'}>原文</button>`,
+      `<button class="badge reading-tab" data-act="read-original" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'original'}" aria-pressed="${state.open && state.type === 'original'}"${hasOriginal ? '' : ` disabled title="${label}待补"`}>${label}</button>`,
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
       imgs.length ? `<button class="badge" data-act="text">配图 ${imgs.length}</button>` : '',
       it.p ? `<a class="badge" href="${esc(pdfUrl(a, it.p))}" target="_blank" rel="noopener">PDF</a>` : '',
       ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
     ].filter(Boolean).join('');
-    const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲原文与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? '原文' : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
+    const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
     return `<div class="track${state.open ? ' open' : ''}" data-idx="${it.idx}">
       <div class="track-row">
         <span class="track-no">${no}</span>
@@ -794,7 +798,7 @@ return {render};
     tr.classList.toggle('open', open);
     $$('[data-reading-pane]', tr).forEach(el => { el.hidden = el.dataset.readingPane !== type; });
     const label = $('[data-reading-label]', tr);
-    if (label) label.textContent = type === 'original' ? '原文' : type === 'transcript' ? '讲记' : '配图';
+    if (label) label.textContent = type === 'original' ? originalLabel(a) : type === 'transcript' ? '讲记' : '配图';
     $$('.reading-tab', tr).forEach(el => {
       const selected = open && !el.disabled && el.dataset.act === 'read-' + type;
       el.setAttribute('aria-expanded', String(selected)); el.setAttribute('aria-pressed', String(selected));
@@ -813,7 +817,7 @@ return {render};
     const it = a.items[idx], original = originalFor(a, it);
     let state = readingStates.get(it.key) || { type: (original.text || original.blocks.length) ? 'original' : (it.t || (it.tb || []).length) ? 'transcript' : 'images', open: true };
     if (!readerDialog) {
-      readerDialog = document.createElement('dialog'); readerDialog.className = 'reading-dialog'; readerDialog.setAttribute('aria-label', '原文与讲记专注阅读'); document.body.append(readerDialog);
+      readerDialog = document.createElement('dialog'); readerDialog.className = 'reading-dialog'; document.body.append(readerDialog);
       readerDialog.addEventListener('click', e => {
         const button = e.target.closest('[data-reader]'); if (!button || !readerContext) return;
         const { a: current, idx: n } = readerContext, action = button.dataset.reader;
@@ -824,7 +828,9 @@ return {render};
       ['timeupdate', 'play', 'pause', 'loadedmetadata', 'ended'].forEach(event => $('#audio').addEventListener(event, updateReaderControls));
     }
     readerContext = { a, idx };
-    readerDialog.innerHTML = `<header class="reading-dialog-head"><div><p class="reading-source">${esc(a.title)}${it.c ? ' · ' + esc(it.c) : ''}</p><h2>${esc(it.n)}</h2></div><button class="badge" data-reader="close">返回目录</button></header><nav class="reading-dialog-tabs" aria-label="阅读内容">${original.text || original.blocks.length ? `<button class="badge${state.type === 'original' ? ' on' : ''}" data-reader="original" aria-pressed="${state.type === 'original'}">原文</button>` : ''}${it.t || (it.tb || []).length ? `<button class="badge${state.type === 'transcript' ? ' on' : ''}" data-reader="transcript" aria-pressed="${state.type === 'transcript'}">讲记</button>` : ''}${it.i && it.i.length ? `<button class="badge${state.type === 'images' ? ' on' : ''}" data-reader="images">配图</button>` : ''}</nav><article class="reading-dialog-body">${state.type === 'original' ? `${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}` : state.type === 'transcript' ? renderReadingBlocks(it.tb, it.t || '') : (it.i || []).map(n => `<figure><img src="${esc(imgUrl(a, n))}" alt="${esc(n)}"></figure>`).join('')}</article><footer class="reading-dialog-footer">${it.u ? '<button class="btn btn-primary btn-sm" data-reader="play">播放本讲</button><span data-reader-time aria-live="off"></span>' : '<span>本讲暂无音频</span>'}</footer>`;
+    const label = originalLabel(a);
+    readerDialog.setAttribute('aria-label', label + '与讲记专注阅读');
+    readerDialog.innerHTML = `<header class="reading-dialog-head"><div><p class="reading-source">${esc(a.title)}${it.c ? ' · ' + esc(it.c) : ''}</p><h2>${esc(it.n)}</h2></div><button class="badge" data-reader="close">返回目录</button></header><nav class="reading-dialog-tabs" aria-label="阅读内容">${original.text || original.blocks.length ? `<button class="badge${state.type === 'original' ? ' on' : ''}" data-reader="original" aria-pressed="${state.type === 'original'}">${label}</button>` : ''}${it.t || (it.tb || []).length ? `<button class="badge${state.type === 'transcript' ? ' on' : ''}" data-reader="transcript" aria-pressed="${state.type === 'transcript'}">讲记</button>` : ''}${it.i && it.i.length ? `<button class="badge${state.type === 'images' ? ' on' : ''}" data-reader="images">配图</button>` : ''}</nav><article class="reading-dialog-body">${state.type === 'original' ? `${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}` : state.type === 'transcript' ? renderReadingBlocks(it.tb, it.t || '') : (it.i || []).map(n => `<figure><img src="${esc(imgUrl(a, n))}" alt="${esc(n)}"></figure>`).join('')}</article><footer class="reading-dialog-footer">${it.u ? '<button class="btn btn-primary btn-sm" data-reader="play">播放本讲</button><span data-reader-time aria-live="off"></span>' : '<span>本讲暂无音频</span>'}</footer>`;
     if (!readerDialog.open) readerDialog.showModal();
     if (it.u) updateReaderControls();
   }
