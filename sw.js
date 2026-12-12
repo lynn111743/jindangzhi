@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jdz-site-v3';
+const CACHE_NAME = 'jdz-site-v4';
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -32,24 +32,40 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  const isStaticOrData =
+  // 页面与程序文件（html/js/css）：优先取最新版，网络慢于 2.5 秒才用缓存，保证更新发布后立即生效
+  const isCode =
     url.pathname === '/' ||
     url.pathname.endsWith('/index.html') ||
     url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
-    url.pathname.startsWith('/assets/');
+    url.pathname.endsWith('.css');
+  const isAsset = url.pathname.startsWith('/assets/');
 
-  if (!isStaticOrData) return;
+  if (!isCode && !isAsset) return;
 
-  // Stale-While-Revalidate: 先秒出缓存，同时后台静默更新
+  if (isCode) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(cache =>
+        cache.match(req).then(cached => {
+          const net = fetch(req, { cache: 'no-cache' }).then(res => {
+            if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
+            return res;
+          });
+          if (!cached) return net;
+          const timeout = new Promise(resolve => setTimeout(() => resolve(cached), 2500));
+          return Promise.race([net.catch(() => cached), timeout]);
+        })
+      )
+    );
+    return;
+  }
+
+  // 图片等静态资源：Stale-While-Revalidate
   event.respondWith(
     caches.open(CACHE_NAME).then(cache =>
       cache.match(req).then(cached => {
         const networkFetch = fetch(req, { cache: 'no-cache' })
           .then(res => {
-            if (res && res.ok && res.type === 'basic') {
-              cache.put(req, res.clone());
-            }
+            if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
             return res;
           })
           .catch(() => cached);
