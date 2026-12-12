@@ -1286,3 +1286,12 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 @media (max-width: 900px) and (min-width: 641px) {
   .chapter-chips { top: 68px; }
 }
+
+/* 目标讲次高亮提示 + 手机端保留讲次序号方便核对第几讲 */
+.track.focus-hit {
+  background: rgba(158, 43, 34, .055);
+  box-shadow: inset 3px 0 0 var(--cinnabar);
+}
+@media (max-width: 640px) {
+  .track-no { display: block; width: 26px; font-size: 13px; }
+}
