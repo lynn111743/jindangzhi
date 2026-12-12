@@ -654,6 +654,7 @@ body.search-open .search-layer { opacity: 1; pointer-events: auto; }
 .book-title-text.len-6 { font-size: clamp(15px, 1.2vw, 17px); letter-spacing: 2px; }
 .book-title-text.len-mid { font-size: clamp(12.5px, 1vw, 14px); letter-spacing: 1px; }
 .book-title-text.len-long { font-size: 11px; letter-spacing: .5px; line-height: 1.2; }
+.book-title-text.single-col { white-space: nowrap; }
 .book-cover.c1 { background-color: #1f2d3d; }
 .book-cover.c2 { background-color: #3b2a22; }
 .book-cover.c3 { background-color: #2c3d36; }
