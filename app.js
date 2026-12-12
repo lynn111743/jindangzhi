@@ -808,13 +808,11 @@
         return `<details style="margin:12px 0"><summary style="display:flex;align-items:center;gap:12px">${x.poster ? `<img loading="lazy" src="${esc(x.poster)}" alt="" style="width:108px;height:61px;object-fit:cover;border-radius:4px;flex:none">` : ''}<span>${esc(x.name)}</span> <small>${esc(x.chapter || '')}</small></summary><p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">查看／下载原稿</a></p></details>`;
       }
       const pdf = (x.docs || []).find(d => /\.pdf$/i.test(d.u || ''));
-      const others = (x.docs || []).filter(d => !/\.pdf$/i.test(d.u || ''));
       const dl = `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" download onclick="event.stopPropagation()">下载</a>`;
       const text = (x.o || '').trim() ? renderReadingBlocks(null, x.o) : '';
       const frame = pdf ? `<iframe loading="lazy" src="${esc(collectionMediaUrl(pdf.u))}" title="${esc(pdf.n)}"></iframe>` : '';
-      const rest = others.map(d => `<p style="margin:10px 0 0"><a class="badge" href="${esc(collectionMediaUrl(d.u))}" target="_blank" rel="noopener">${esc(d.k || '原稿')}</a></p>`).join('');
-      const inner = (text || frame || rest)
-        ? `${text}${frame}${rest}`
+      const inner = (text || frame)
+        ? `${text}${frame}`
         : '<p style="opacity:.6">本讲暂无原文</p>';
       return `<details class="video-item" style="margin:18px 0;padding-bottom:14px;border-bottom:1px solid rgba(120,90,40,.14)">
         <summary>
