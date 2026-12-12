@@ -1074,7 +1074,7 @@
           return;
         }
         const size = entry.size >= 1e9 ? (entry.size / 1e9).toFixed(1) + ' GB' : (entry.size / 1e6).toFixed(1) + ' MB';
-        row.innerHTML = `<span class="download-meta">${size}</span><a class="badge" href="${esc(COLLECTION_R2 + url)}" download>整包下载</a>`;
+        row.innerHTML = `<span class="download-meta">${size}</span><a class="badge" href="${esc(COLLECTION_R2 + url)}" download>${entry.includesMaterials ? '整包下载' : '音视频包'}</a>`;
       });
     };
     fetch(COLLECTION_R2 + '/media/packages/catalog.json', {cache:'no-cache'})
