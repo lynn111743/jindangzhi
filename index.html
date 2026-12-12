@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#f7f3ea">
   <meta name="description" content="今當知 · 毗尼学处。二部律师佛教戒律讲录、律藏大典、问答合集，毗尼住世，正法久住。">
   <title>今當知 · 毗尼学处</title>
-  <link rel="stylesheet" href="style.css?v=20261212-noaudio1">
+  <link rel="stylesheet" href="style.css?v=20261212-fast1">
+  <link rel="preload" as="script" href="data.js">
+  <link rel="preload" as="script" href="app.js?v=20261212-fast1">
   <script>
 (function(){
   if(location.protocol!=='https:'||!["250348.xyz", "mirror5.250348.xyz", "mirror4.1500089.xyz", "mirror2.1500089.xyz", "mirror3.250348.xyz", "mirror1.250348.xyz"].includes(location.hostname))return;
@@ -67,7 +69,7 @@
     <div class="search-hint">输入关键词后回车，例如：布萨、安居、八关斋戒、羯磨</div>
   </div>
 
-  <main id="app" class="app"></main>
+  <main id="app" class="app"><div style="padding:120px 20px;text-align:center;color:#7a6e62;font-size:15px;letter-spacing:2px;">正在载入法宝目录…</div></main>
 
   <footer class="footer">
     <div class="footer-inner">
@@ -115,8 +117,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data.js"></script>
-  <script src="assets/home-verses.js?v=20261209"></script><script src="assets/book-cover.js?v=20261209"></script>
-  <script src="app.js?v=20261212-noaudio1"></script>
+  <script defer src="data.js"></script>
+  <script defer src="assets/home-verses.js?v=20261209"></script><script defer src="assets/book-cover.js?v=20261209"></script>
+  <script defer src="app.js?v=20261212-fast1"></script><script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('sw.js?v=20261212-fast1').catch(function(){});}</script>
 </body>
 </html>
