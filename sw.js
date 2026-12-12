@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jdz-site-v1';
+const CACHE_NAME = 'jdz-site-v2';
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -21,6 +21,7 @@ self.addEventListener('fetch', event => {
 
   // 放行健康检查、发布校验、接口与大体积媒体文件
   if (
+    url.pathname === '/data.js' ||
     url.pathname === '/__health' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/media/') ||
