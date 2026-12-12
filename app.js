@@ -880,6 +880,7 @@
       $('#filterInput').addEventListener('input', debounce(() => { albumState.filter = $('#filterInput').value.trim(); albumState.shown = PAGE; drawTracks(); }, 200));
     } else {
       if ($('#chSide')) $('#chSide').innerHTML = chLinks;
+      const mob = $('.tree-mobile > details'); if (mob) mob.open = false;
       if ($('#chChips')) { $('#chChips').innerHTML = chLinks; $('.tree-mobile > details > summary').textContent = '篇章目录 · ' + (ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : (a.groups.length === 1 && a.groups[0].name ? a.groups[0].name.split(CHAPTER_SEP).pop() : '全部篇章')); }
       const top = $('.album-layout').getBoundingClientRect().top + window.scrollY - 70;
       if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
@@ -893,6 +894,7 @@
     }
     drawTracks();
     if (focusIdx != null) {
+      const mob = $('.tree-mobile > details'); if (mob) mob.open = false;
       const el = $(`.track[data-idx="${+focusIdx}"]`);
       if (el) { const it = a.items[+focusIdx]; updateReadRow(a, +focusIdx, (readingStates.get(it.key) || {}).type || (hasOriginalReading(originalFor(a, it)) ? 'original' : 'transcript'), true); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }
     }

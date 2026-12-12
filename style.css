@@ -1274,3 +1274,15 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .drawer-group.open .drawer-sub { display: block; }
 .drawer-nav .drawer-sub a { justify-content: flex-start; padding: 12px 24px 12px 38px; font-size: 15px; letter-spacing: 1px; color: var(--ink-2); }
 .drawer-nav .drawer-sub a.drawer-home { color: var(--cinnabar); border-bottom: 0; }
+
+/* 手机端篇章目录修复：保留浅红底+红字避免同色消失，修正吸顶遮挡 */
+.chapter-chips.tree-mobile a.active {
+  background: rgba(158, 43, 34, .06);
+  border-color: transparent;
+  border-left-color: var(--cinnabar);
+  color: var(--cinnabar);
+}
+.track { scroll-margin-top: 132px; }
+@media (max-width: 900px) and (min-width: 641px) {
+  .chapter-chips { top: 68px; }
+}
