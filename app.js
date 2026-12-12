@@ -1070,7 +1070,7 @@
         const entry = Object.hasOwn(catalog, row.dataset.packageId) ? catalog[row.dataset.packageId] : null;
         const url = typeof entry?.url === 'string' && entry.url.startsWith('/media/packages/') ? entry.url : '';
         if (!url || !(entry.size > 0)) {
-          row.textContent = unavailable ? '暂时无法获取' : '打包中';
+          row.textContent = unavailable ? '暂时无法获取' : '暂无整包';
           return;
         }
         const size = entry.size >= 1e9 ? (entry.size / 1e9).toFixed(1) + ' GB' : (entry.size / 1e6).toFixed(1) + ' MB';
