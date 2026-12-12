@@ -370,18 +370,18 @@
   /* ---------- 导航 ---------- */
   function catHref(c) { return c === QA_CAT ? '#/qa' : '#/c/' + enc(c); }
   function buildNav() {
-    const links = [['#/', '首页']].concat(cats.map(c => [catHref(c), c]));
+    const links = [['#/', '首页']].concat(cats.map(c => [catHref(c), c]), [['#/downloads', '下载']]);
     const pretty = h => h.split('jindangzhi_').join('yifaxiangjian_');
     $('#nav').innerHTML = links.map(([h, t]) => {
       const main = `<a href="${h}" data-href="${h}">${esc(t)}</a>`;
-      const list = (t === '首页' || t === QA_CAT) ? [] : visibleAlbums.filter(a => a.cat === t);
+      const list = (t === '首页' || t === QA_CAT || h === '#/downloads') ? [] : visibleAlbums.filter(a => a.cat === t);
       if (!list.length) return main;
       return `<div class="nav-item">${main}<div class="nav-menu">${list.map(a => `<a href="${pretty('#/a/' + enc(a.id))}" title="${esc(a.title)}">${esc(a.title)}</a>`).join('')}<a class="nav-home" href="#/">回到首页</a></div></div>`;
     }).join('');
     $('#drawerNav').innerHTML = links.map(([h, t]) => {
-      const n = t === '首页' ? '' : (t === QA_CAT ? qaCount + ' 则' : albums.filter(a => a.cat === t).reduce((s, a) => s + a.playable.length, 0) + ' 讲');
+      const n = t === '首页' || h === '#/downloads' ? '' : (t === QA_CAT ? qaCount + ' 则' : albums.filter(a => a.cat === t).reduce((s, a) => s + a.playable.length, 0) + ' 讲');
       const main = `<a href="${h}" data-href="${h}"><span>${esc(t)}</span><small>${n}</small></a>`;
-      const list = (t === '首页' || t === QA_CAT) ? [] : visibleAlbums.filter(a => a.cat === t);
+      const list = (t === '首页' || t === QA_CAT || h === '#/downloads') ? [] : visibleAlbums.filter(a => a.cat === t);
       if (!list.length) return main;
       return `<div class="drawer-group"><div class="drawer-row">${main}<button type="button" class="drawer-toggle" aria-label="展开${esc(t)}法本" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div><div class="drawer-sub">${list.map(a => `<a href="${pretty('#/a/' + enc(a.id))}">${esc(a.title)}</a>`).join('')}<a class="drawer-home" href="#/">回到首页</a></div></div>`;
     }).join('');
@@ -407,7 +407,7 @@
   }
   /* 地址栏与链接中的 jindangzhi_ 显示为 yifaxiangjian_（内部数据 ID 不变） */
   function prettyUrl() {
-    $$('a[href*="jindangzhi_"]').forEach(a => a.setAttribute('href', a.getAttribute('href').split('jindangzhi_').join('yifaxiangjian_')));
+    $$('a[href^="#"][href*="jindangzhi_"]').forEach(a => a.setAttribute('href', a.getAttribute('href').split('jindangzhi_').join('yifaxiangjian_')));
     if (location.hash.includes('jindangzhi_')) history.replaceState(null, '', location.hash.split('jindangzhi_').join('yifaxiangjian_'));
   }
   let lastRoute = '';
@@ -427,6 +427,7 @@
       else renderQA(parts[1], q.id);
       navKey = '#/qa';
     }
+    else if (parts[0] === 'downloads') { renderDownloads(); navKey = '#/downloads'; }
     else if (parts[0] === 's') { renderSearch(parts.slice(1).join('/')); navKey = ''; }
     else { isHomePage = true; renderHome(); }
     markNav(navKey);
@@ -1041,6 +1042,67 @@
       if (source.startsWith(library)) return downloads + 'library/' + source.slice(library.length);
     }
     return /^https?:\/\//i.test(source) ? source : '';
+  }
+
+  function renderDownloads() {
+    document.title = '下载 · ' + (D.site.title || '以法相見');
+    const catalog = visibleAlbums.map(album => {
+      const media = [
+        ...album.playable.map(item => ({ name: item.n, url: audioDownloadUrl(item.u), type: '音频' })),
+        ...albumVideos(album).map(item => ({ name: item.name, url: collectionMediaUrl(item.url), type: '视频' }))
+      ].filter(item => item.url);
+      return { album, media };
+    }).filter(entry => entry.media.length);
+    app.innerHTML = `<div class="page-enter">
+      ${pageHead([['#/', '首页']], '下载')}
+      <section class="section"><div class="wrap download-catalog">
+        <div class="download-filters">
+          <label>专栏<select id="downloadAlbum"><option value="">全部专栏</option>${catalog.map(({ album }) =>
+            `<option value="${esc(album.id)}">${esc(album.title)}</option>`).join('')}</select></label>
+          <label>查找音频或视频<input type="search" id="downloadSearch" placeholder="输入标题"></label>
+        </div>
+        <p id="downloadCount" class="download-count" role="status"></p>
+        <div id="downloadList" class="track-list"></div>
+        <button type="button" class="btn btn-ghost" id="downloadMore" hidden>显示更多</button>
+      </div></section>
+    </div>`;
+    const select = $('#downloadAlbum'), input = $('#downloadSearch'), list = $('#downloadList');
+    const count = $('#downloadCount'), more = $('#downloadMore');
+    const pageSize = 60;
+    let results = [], shown = 0;
+
+    function appendResults() {
+      const page = results.slice(shown, shown + pageSize);
+      list.insertAdjacentHTML('beforeend', page.map(item => `<div class="track">
+        <div class="track-row download-row">
+          <div class="track-main"><div class="track-name">${esc(item.name)}</div>
+            <small class="download-meta">${esc(item.albumTitle)} · ${item.type}</small></div>
+          <a class="badge" href="${esc(item.url)}" download aria-label="下载${esc(item.name)}">下载</a>
+        </div></div>`).join(''));
+      shown += page.length;
+      more.hidden = shown >= results.length;
+    }
+
+    function update() {
+      const term = input.value.trim().toLowerCase();
+      results = catalog.filter(({ album }) => !select.value || select.value === album.id)
+        .flatMap(({ album, media }) => media
+          .filter(item => !term || item.name.toLowerCase().includes(term) || album.title.toLowerCase().includes(term))
+          .map(item => ({ ...item, albumTitle: album.title })));
+      shown = 0;
+      count.textContent = results.length ? `共 ${results.length} 项` : '没有可下载的文件';
+      list.replaceChildren();
+      appendResults();
+    }
+
+    select.addEventListener('change', update);
+    input.addEventListener('input', update);
+    more.addEventListener('click', () => {
+      const firstNew = shown;
+      appendResults();
+      list.querySelectorAll('a')[firstNew]?.focus();
+    });
+    update();
   }
 
   function trackHTML(a, it, no, q) {
