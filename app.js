@@ -777,28 +777,31 @@
   }
   function cloudMaterials(rows, heading, a) {
     if (!rows.length) return '';
+    const tight = '<style>.video-item>summary{display:flex;gap:14px;align-items:flex-start;list-style:none;cursor:pointer}.video-item>summary::-webkit-details-marker{display:none}.video-item>summary .badge{font-size:12px;padding:1px 8px}.video-item iframe{width:100%;height:70vh;border:1px solid rgba(120,90,40,.18);border-radius:4px;background:#fff}</style>';
     const off = t => `<span class="badge" style="opacity:.45;cursor:default" title="${esc(t)}待补">${esc(t)}</span>`;
-    const tight = '<style>.video-item summary{display:inline-flex;align-items:center;list-style:none}.video-item summary::-webkit-details-marker{display:none}.video-item .badge{font-size:12px;padding:1px 8px}</style>';
     const body = rows.map(x => {
       if (x.kind !== 'video') {
         return `<details style="margin:12px 0"><summary style="display:flex;align-items:center;gap:12px">${x.poster ? `<img loading="lazy" src="${esc(x.poster)}" alt="" style="width:108px;height:61px;object-fit:cover;border-radius:4px;flex:none">` : ''}<span>${esc(x.name)}</span> <small>${esc(x.chapter || '')}</small></summary><p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">查看／下载原稿</a></p></details>`;
       }
-      const dl = `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" download>下载</a>`;
-      const docs = (x.docs || []).map(d => `<p style="margin:10px 0 0"><a class="badge" href="${esc(collectionMediaUrl(d.u))}" target="_blank" rel="noopener">${esc(d.k || '文稿')}</a></p>`).join('');
-      const hasOrig = !!((x.o || '').trim() || docs);
-      const orig = hasOrig
-        ? `<details style="display:inline-block;vertical-align:middle"><summary class="badge" style="cursor:pointer">原文</summary><div style="margin-top:10px;max-height:50vh;overflow:auto">${renderReadingBlocks(null, x.o || '')}${docs}</div></details>`
-        : off('原文');
-      return `<div class="video-item" style="margin:18px 0;padding-bottom:16px;border-bottom:1px solid rgba(120,90,40,.14)">
-        <div style="display:flex;gap:14px;align-items:flex-start">
+      const pdf = (x.docs || []).find(d => /\.pdf$/i.test(d.u || ''));
+      const others = (x.docs || []).filter(d => !/\.pdf$/i.test(d.u || ''));
+      const dl = `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" download onclick="event.stopPropagation()">下载</a>`;
+      const text = (x.o || '').trim() ? renderReadingBlocks(null, x.o) : '';
+      const frame = pdf ? `<iframe loading="lazy" src="${esc(collectionMediaUrl(pdf.u))}" title="${esc(pdf.n)}"></iframe>` : '';
+      const rest = others.map(d => `<p style="margin:10px 0 0"><a class="badge" href="${esc(collectionMediaUrl(d.u))}" target="_blank" rel="noopener">${esc(d.k || '原稿')}</a></p>`).join('');
+      const inner = (text || frame || rest)
+        ? `${text}${frame}${rest}`
+        : '<p style="opacity:.6">本讲暂无原文</p>';
+      return `<details class="video-item" style="margin:18px 0;padding-bottom:14px;border-bottom:1px solid rgba(120,90,40,.14)">
+        <summary>
           ${x.poster ? `<img loading="lazy" src="${esc(x.poster)}" alt="" style="width:124px;height:70px;object-fit:cover;border-radius:4px;flex:none">` : ''}
           <div style="flex:1;min-width:0">
             <div class="track-name">${esc(x.name)}</div>
-            <div class="track-sub">${dl}${orig}${off('讲记')}</div>
+            <div class="track-sub">${dl}<span class="badge">原文</span>${off('讲记')}</div>
           </div>
-        </div>
-        <video controls preload="none" playsinline style="width:100%;max-height:62vh;margin-top:12px" ${collectionMediaSource(x.url)} poster="${esc(x.poster || '')}"></video>
-      </div>`;
+        </summary>
+        <div style="margin-top:12px">${inner}</div>
+      </details>`;
     }).join('');
     return `${tight}<section class="pdf-panel"><h4>${esc(heading)}</h4>${body}</section>`;
   }
