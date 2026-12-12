@@ -81,13 +81,14 @@
 })(typeof window === 'undefined' ? globalThis : window);
 
 /* ==========================================================
-   今當知 · 二部律师法宝流通 —— 新版前端逻辑
+   以法相見 · 二部律师法宝流通 —— 新版前端逻辑
    纯静态、无依赖；数据来自 data.js（window.SITE_DATA）
    ========================================================== */
 (function () {
   'use strict';
 
   const D = window.SITE_DATA || { site: {}, categories: [], albums: [], qa: [] };
+  if (D.site && (!D.site.title || /今[當当]知/.test(D.site.title))) D.site.title = '以法相見';
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const app = $('#app');
@@ -384,12 +385,17 @@
 
   /* ---------- 路由 ---------- */
   function parseHash() {
-    const h = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+    const h = (decodeURIComponent(location.hash.replace(/^#/, '')) || '/').split('yifaxiangjian_').join('jindangzhi_');
     const [path, query] = h.split('?');
     const parts = path.split('/').filter(Boolean);
     const q = {};
     (query || '').split('&').forEach(kv => { if (kv) { const [k, v] = kv.split('='); q[k] = v || ''; } });
     return { parts, q };
+  }
+  /* 地址栏与链接中的 jindangzhi_ 显示为 yifaxiangjian_（内部数据 ID 不变） */
+  function prettyUrl() {
+    $$('a[href*="jindangzhi_"]').forEach(a => a.setAttribute('href', a.getAttribute('href').split('jindangzhi_').join('yifaxiangjian_')));
+    if (location.hash.includes('jindangzhi_')) history.replaceState(null, '', location.hash.split('jindangzhi_').join('yifaxiangjian_'));
   }
   let lastRoute = '';
   function route() {
@@ -411,6 +417,7 @@
     else if (parts[0] === 's') { renderSearch(parts.slice(1).join('/')); navKey = ''; }
     else { isHomePage = true; renderHome(); }
     markNav(navKey);
+    prettyUrl();
     if (!sameAlbum && !q.t && !q.id) window.scrollTo(0, 0);
     syncTopbar();
     syncPlaying();
@@ -434,7 +441,7 @@
     return esc(s).replace(/\s*·\s*/g, '<span class="dot">·</span>');
   }
   function renderHome() {
-    document.title = (D.site.title || '今當知') + ' · 毗尼学处';
+    document.title = (D.site.title || '以法相見') + ' · 毗尼学处';
     const last = store.get('last');
     const la = last && albumById[last.a];
     const lt = la && la.items[last.i];
@@ -479,7 +486,7 @@
       'left:82%;top:28%;width:6px;height:6px;--dur:12.5s;--del:2.1s;--dx:-18px',
       'left:64%;top:44%;width:10px;height:10px;--dur:11s;--del:6.0s;--dx:20px'
     ].map(s => `<i style="${s}"></i>`).join('');
-    const titleChars = Array.from(D.site.title || '今當知').map((ch, i) => `<span class="ink-ch" style="--cd:${(0.1 + i * 0.35).toFixed(2)}s">${esc(ch)}</span>`).join('');
+    const titleChars = Array.from(D.site.title || '以法相見').map((ch, i) => `<span class="ink-ch" style="--cd:${(0.1 + i * 0.35).toFixed(2)}s">${esc(ch)}</span>`).join('');
     app.innerHTML = `<div class="page-enter">
       <section class="hero" id="hero">
         <div class="hero-bg" id="heroBg">
@@ -705,7 +712,7 @@
   /* ---------- 分类页 ---------- */
   function renderCategory(c) {
     const list = visibleAlbums.filter(a => a.cat === c);
-    document.title = c + ' · 今當知';
+    document.title = c + ' · 以法相見';
     const n = list.reduce((s, a) => s + a.playable.length, 0);
     app.innerHTML = `<div class="page-enter">
       ${pageHead([['#/', '首页']], c, `<span>共 <b>${list.length}</b> 部</span><span><b>${n}</b> 讲音声</span><span>${esc(catMeta(c).desc)}</span>`)}
@@ -714,12 +721,16 @@
       </div></section>
     </div>`;
   }
+  /* 返回按钮：各回各处（律部→返回律部目录，首页→回到首页） */
+  function backButtons(crumbs) {
+    return crumbs.slice().reverse().map(([h, t]) => `<a class="btn btn-ghost back-btn" href="${h}">${h === '#/' ? '回到首页' : '‹ 返回' + esc(t)}</a>`).join('');
+  }
   function pageHead(crumbs, title, desc, actions) {
     return `<section class="page-head"><div class="wrap">
       <div class="crumbs">${crumbs.map(([h, t]) => `<a href="${h}">${esc(t)}</a><i>/</i>`).join('')}<span>${esc(title)}</span></div>
       <h1>${esc(title)}</h1>
       ${desc ? `<div class="desc">${desc}</div>` : ''}
-      ${actions ? `<div class="actions">${actions}</div>` : ''}
+      ${(actions || crumbs.length) ? `<div class="actions">${actions || ''}${backButtons(crumbs)}</div>` : ''}
     </div></section>`;
   }
 
@@ -808,7 +819,7 @@
     return `${tight}<section class="pdf-panel"><h4>${esc(heading)}</h4>${body}</section>`;
   }
     function renderAlbum(a, chIdx, focusIdx, keepScroll) {
-    document.title = a.title + ' · 今當知';
+    document.title = a.title + ' · 以法相見';
     const availableVideos = albumVideos(a);
     const videoCount = availableVideos.length;
     const ch = chIdx != null && chIdx !== '' && a.groups[+chIdx] ? +chIdx : -1;
@@ -1105,7 +1116,7 @@
 
   /* ---------- 问答 ---------- */
   function renderQA(sub, focusId) {
-    document.title = '问答 · 今當知';
+    document.title = '问答 · 以法相見';
     const subs = [...new Set(D.qa.map(x => x.sub))];
     const cur = sub && subs.includes(sub) ? sub : '';
     const intro = catMeta(QA_CAT).desc;
@@ -1147,7 +1158,7 @@
   /* ---------- 搜索 ---------- */
   function renderSearch(q) {
     q = (q || '').trim();
-    document.title = '搜索：' + q + ' · 今當知';
+    document.title = '搜索：' + q + ' · 以法相見';
     const lq = q.toLowerCase();
     const inAlbums = q ? visibleAlbums.filter(a => a.title.toLowerCase().includes(lq)) : [];
     const tracks = [];
@@ -1261,7 +1272,7 @@
     store.set('last', { a: a.id, i: idx, t: pos });
     syncPlaying();
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: it.n, artist: '今當知 · 二部律师', album: a.title });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: it.n, artist: '以法相見 · 二部律师', album: a.title });
     }
   }
   function togglePlay() {

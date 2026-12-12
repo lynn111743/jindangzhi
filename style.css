@@ -1245,3 +1245,6 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 }
 
 .hero-copy[hidden]{display:none}
+
+/* 返回按钮：与站内朱砂/宣纸风格一致 */
+.page-head .actions .back-btn { height: 36px; padding: 0 16px; font-size: 14px; letter-spacing: 2px; }
