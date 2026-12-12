@@ -1,124 +1,246 @@
 <!DOCTYPE html>
+
 <html lang="zh-CN">
+
 <head>
+
   <meta charset="UTF-8">
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
   <meta name="theme-color" content="#f7f3ea">
+
   <meta name="description" content="今當知 · 毗尼学处。二部律师佛教戒律讲录、律藏大典、问答合集，毗尼住世，正法久住。">
+
   <title>今當知 · 毗尼学处</title>
-  <link rel="stylesheet" href="style.css?v=20261212-fast1">
+
+  <link rel="stylesheet" href="style.css?v=20261212-pdfjs1">
   <link rel="preload" as="script" href="data.js">
-  <link rel="preload" as="script" href="app.js?v=20261212-units3">
+  <link rel="preload" as="script" href="app.js?v=20261212-pdfjs1">
+
   <script>
+
 (function(){
+
   if(location.protocol!=='https:'||!["250348.xyz", "mirror5.250348.xyz", "mirror4.1500089.xyz", "mirror2.1500089.xyz", "mirror3.250348.xyz", "mirror1.250348.xyz"].includes(location.hostname))return;
+
   var u=new URL(location.href),via=(u.searchParams.get('_jdz_via')||'').split(',').filter(Boolean),current=location.hostname;
+
   if(via.includes(current)||via.length>=5)return;
+
   var done=false,ready=false,best='',hosts=["https://mirror5.250348.xyz", "https://mirror4.1500089.xyz", "https://mirror2.1500089.xyz", "https://mirror3.250348.xyz", "https://mirror1.250348.xyz"];
+
   function attempt(){if(done||!ready||!best||window.SITE_DATA)return;done=true;u.hostname=new URL(best).hostname;u.searchParams.set('v','20261211-seven1');u.searchParams.set('_jdz_via',via.concat(current).join(','));location.replace(u.href);}
+
   setTimeout(function(){ready=true;attempt();},3500);
+
   hosts.filter(function(h){return h!==location.origin&&!via.includes(new URL(h).hostname);}).forEach(function(h){
+
     var c=new AbortController(),t=setTimeout(function(){c.abort();},4500);
+
     fetch(h+'/__health',{signal:c.signal,credentials:'omit',cache:'no-store'}).then(function(r){if(!r.ok)throw Error();return r.json();}).then(function(v){if(v.service==='jdz-mirror'&&!best){best=h;attempt();}}).catch(function(){}).finally(function(){clearTimeout(t);});
+
   });
+
 })();
+
   </script>
+
 </head>
+
 <body>
+
   <!-- 顶部导航 -->
+
   <header class="topbar" id="topbar">
+
     <div class="topbar-inner">
+
       <a class="brand" href="#/" aria-label="返回首页">
+
         <span class="brand-seal">二部<br>律师</span>
+
         <span class="brand-text">
+
           <strong>毗尼学处</strong>
+
         </span>
+
       </a>
+
       <nav class="nav" id="nav"></nav>
+
       <div class="topbar-actions">
+
         <button class="icon-btn" id="searchBtn" aria-label="搜索">
+
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>
+
         </button>
+
         <button class="icon-btn menu-btn" id="menuBtn" aria-label="菜单">
+
           <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+
         </button>
+
       </div>
+
     </div>
+
     <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+
   </header>
 
+
+
   <!-- 移动端抽屉 -->
+
   <div class="drawer-mask" id="drawerMask"></div>
+
   <aside class="drawer" id="drawer" aria-hidden="true">
+
     <div class="drawer-head">
+
       <div class="drawer-brand"><span class="brand-seal small">二部<br>律师</span><strong>毗尼学处</strong></div>
+
       <button class="icon-btn" id="drawerClose" aria-label="关闭">
+
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+
       </button>
+
     </div>
+
     <nav class="drawer-nav" id="drawerNav"></nav>
+
   </aside>
 
+
+
   <!-- 搜索层 -->
+
   <div class="search-layer" id="searchLayer" aria-hidden="true">
+
     <div class="search-box">
+
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>
+
       <input id="searchInput" type="search" placeholder="搜索经典、讲次、问答……" autocomplete="off">
+
       <button class="search-close" id="searchClose">取消</button>
+
     </div>
+
     <div class="search-hint">输入关键词后回车，例如：布萨、安居、八关斋戒、羯磨</div>
+
   </div>
+
+
 
   <main id="app" class="app"><div style="padding:120px 20px;text-align:center;color:#7a6e62;font-size:15px;letter-spacing:2px;">正在载入法宝目录…</div></main>
 
+
+
   <footer class="footer">
+
     <div class="footer-inner">
+
       <div class="footer-brand">
+
         <p class="footer-title">毗尼学处</p>
+
         <p class="footer-sub">严持净戒 · 依教奉行</p>
+
         <span class="brand-seal small">二部<br>律师</span>
+
       </div>
+
     </div>
+
   </footer>
 
+
+
   <!-- 底部播放器 -->
+
   <div class="player" id="player" aria-hidden="true">
+
     <div class="player-progress" id="progressWrap">
+
       <div class="player-buffer" id="bufferBar"></div>
+
       <div class="player-bar" id="progressBar"></div>
+
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="播放进度">
+
     </div>
+
     <div class="player-inner">
+
       <div class="player-info" id="playerInfo">
+
         <div class="player-disc"><span>聞</span></div>
+
         <div class="player-meta">
+
           <div class="player-title" id="playerTitle">—</div>
+
           <div class="player-sub" id="playerSub">—</div>
+
         </div>
+
       </div>
+
       <div class="player-controls">
+
         <button class="ctrl" id="prevBtn" aria-label="上一讲"><svg viewBox="0 0 24 24"><path d="M7 6v12M18 6l-8 6 8 6z"/></svg></button>
+
         <button class="ctrl back" id="backBtn" aria-label="后退15秒"><span>15</span><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg></button>
+
         <button class="ctrl play" id="playBtn" aria-label="播放/暂停">
+
           <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>
+
           <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+
         </button>
+
         <button class="ctrl fwd" id="fwdBtn" aria-label="前进15秒"><span>15</span><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></svg></button>
+
         <button class="ctrl" id="nextBtn" aria-label="下一讲"><svg viewBox="0 0 24 24"><path d="M17 6v12M6 6l8 6-8 6z"/></svg></button>
+
       </div>
+
       <div class="player-extra">
+
         <span class="player-time" id="playerTime">00:00 / 00:00</span>
+
         <button class="speed" id="speedBtn" aria-label="倍速">1.0×</button>
+
         <button class="ctrl small" id="closePlayer" aria-label="关闭播放器"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+
       </div>
+
     </div>
+
     <audio id="audio" preload="metadata"></audio>
+
   </div>
+
+
 
   <div class="toast" id="toast"></div>
 
+
+
   <script defer src="data.js"></script>
-  <script defer src="assets/home-verses.js?v=20261209"></script><script defer src="assets/book-cover.js?v=20261209"></script>
-  <script defer src="app.js?v=20261212-fast1"></script><script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('sw.js?v=20261212-fast1').catch(function(){});}</script>
+
+  <script defer src="assets/home-verses.js?v=20261209"></script><script defer src="assets/book-cover.js?v=20261212-pdfjs1"></script>
+
+  <script defer src="app.js?v=20261212-pdfjs1"></script><script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){navigator.serviceWorker.register('sw.js?v=20261212-pdfjs1').catch(function(){});}</script>
+
 </body>
+
 </html>
+
