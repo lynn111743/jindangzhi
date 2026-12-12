@@ -1246,5 +1246,21 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 
 .hero-copy[hidden]{display:none}
 
-/* 返回按钮：与站内朱砂/宣纸风格一致 */
-.page-head .actions .back-btn { height: 36px; padding: 0 16px; font-size: 14px; letter-spacing: 2px; }
+/* 顶部导航下拉：各部法本名 + 末尾回到首页 */
+.nav-item { position: relative; display: flex; align-items: center; }
+.nav-menu {
+  position: absolute; top: 100%; left: 50%; min-width: 220px; max-width: 340px; padding: 8px 0;
+  transform: translate(-50%, 6px); opacity: 0; visibility: hidden; pointer-events: none;
+  background: rgba(252, 249, 241, .98); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 14px 32px -16px rgba(60, 40, 20, .45);
+  max-height: 70vh; overflow-y: auto;
+  transition: opacity .2s, transform .2s, visibility .2s;
+}
+.nav-item:hover .nav-menu, .nav-item:focus-within .nav-menu { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
+.nav .nav-menu a {
+  display: block; padding: 9px 20px; font-size: 14.5px; letter-spacing: 1px; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nav .nav-menu a::after { display: none; }
+.nav .nav-menu a:hover { background: rgba(158, 43, 34, .07); color: var(--cinnabar); }
+.nav .nav-menu a.nav-home { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 11px; color: var(--cinnabar); }

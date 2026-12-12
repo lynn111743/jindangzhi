@@ -373,7 +373,13 @@
   function catHref(c) { return c === QA_CAT ? '#/qa' : '#/c/' + enc(c); }
   function buildNav() {
     const links = [['#/', '首页']].concat(cats.map(c => [catHref(c), c]));
-    $('#nav').innerHTML = links.map(([h, t]) => `<a href="${h}" data-href="${h}">${esc(t)}</a>`).join('');
+    const pretty = h => h.split('jindangzhi_').join('yifaxiangjian_');
+    $('#nav').innerHTML = links.map(([h, t]) => {
+      const main = `<a href="${h}" data-href="${h}">${esc(t)}</a>`;
+      const list = (t === '首页' || t === QA_CAT) ? [] : visibleAlbums.filter(a => a.cat === t);
+      if (!list.length) return main;
+      return `<div class="nav-item">${main}<div class="nav-menu">${list.map(a => `<a href="${pretty('#/a/' + enc(a.id))}" title="${esc(a.title)}">${esc(a.title)}</a>`).join('')}<a class="nav-home" href="#/">回到首页</a></div></div>`;
+    }).join('');
     $('#drawerNav').innerHTML = links.map(([h, t]) => {
       const n = t === '首页' ? '' : (t === QA_CAT ? qaCount + ' 则' : albums.filter(a => a.cat === t).reduce((s, a) => s + a.playable.length, 0) + ' 讲');
       return `<a href="${h}" data-href="${h}"><span>${esc(t)}</span><small>${n}</small></a>`;
@@ -721,16 +727,12 @@
       </div></section>
     </div>`;
   }
-  /* 返回按钮：各回各处（律部→返回律部目录，首页→回到首页） */
-  function backButtons(crumbs) {
-    return crumbs.slice().reverse().map(([h, t]) => `<a class="btn btn-ghost back-btn" href="${h}">${h === '#/' ? '回到首页' : '‹ 返回' + esc(t)}</a>`).join('');
-  }
   function pageHead(crumbs, title, desc, actions) {
     return `<section class="page-head"><div class="wrap">
       <div class="crumbs">${crumbs.map(([h, t]) => `<a href="${h}">${esc(t)}</a><i>/</i>`).join('')}<span>${esc(title)}</span></div>
       <h1>${esc(title)}</h1>
       ${desc ? `<div class="desc">${desc}</div>` : ''}
-      ${(actions || crumbs.length) ? `<div class="actions">${actions || ''}${backButtons(crumbs)}</div>` : ''}
+      ${actions ? `<div class="actions">${actions}</div>` : ''}
     </div></section>`;
   }
 
