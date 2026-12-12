@@ -777,28 +777,30 @@
   }
   function cloudMaterials(rows, heading, a) {
     if (!rows.length) return '';
-    const off = (txt, tip) => `<span class="badge" style="opacity:.45;cursor:default" title="${esc(tip || txt + '待补')}">${esc(txt)}</span>`;
+    const off = t => `<span class="badge" style="opacity:.45;cursor:default" title="${esc(t)}待补">${esc(t)}</span>`;
+    const tight = '<style>.video-item summary{display:inline-flex;align-items:center;list-style:none}.video-item summary::-webkit-details-marker{display:none}.video-item .badge{font-size:12px;padding:1px 8px}</style>';
     const body = rows.map(x => {
       if (x.kind !== 'video') {
         return `<details style="margin:12px 0"><summary style="display:flex;align-items:center;gap:12px">${x.poster ? `<img loading="lazy" src="${esc(x.poster)}" alt="" style="width:108px;height:61px;object-fit:cover;border-radius:4px;flex:none">` : ''}<span>${esc(x.name)}</span> <small>${esc(x.chapter || '')}</small></summary><p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">查看／下载原稿</a></p></details>`;
       }
       const dl = `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" download>下载</a>`;
-      const orig = (x.o || '').trim()
-        ? `<details style="display:inline-block;vertical-align:middle"><summary class="badge" style="cursor:pointer">原文</summary><div style="margin-top:12px;max-height:50vh;overflow:auto">${renderReadingBlocks(null, x.o)}</div></details>`
+      const docs = (x.docs || []).map(d => `<p style="margin:10px 0 0"><a class="badge" href="${esc(collectionMediaUrl(d.u))}" target="_blank" rel="noopener">${esc(d.k || '文稿')}</a></p>`).join('');
+      const hasOrig = !!((x.o || '').trim() || docs);
+      const orig = hasOrig
+        ? `<details style="display:inline-block;vertical-align:middle"><summary class="badge" style="cursor:pointer">原文</summary><div style="margin-top:10px;max-height:50vh;overflow:auto">${renderReadingBlocks(null, x.o || '')}${docs}</div></details>`
         : off('原文');
-      const docs = (x.docs || []).map(d => `<a class="badge" href="${esc(collectionMediaUrl(d.u))}" target="_blank" rel="noopener">${esc(d.k || '文稿')}</a>`).join('');
       return `<div class="video-item" style="margin:18px 0;padding-bottom:16px;border-bottom:1px solid rgba(120,90,40,.14)">
         <div style="display:flex;gap:14px;align-items:flex-start">
           ${x.poster ? `<img loading="lazy" src="${esc(x.poster)}" alt="" style="width:124px;height:70px;object-fit:cover;border-radius:4px;flex:none">` : ''}
           <div style="flex:1;min-width:0">
             <div class="track-name">${esc(x.name)}</div>
-            <div class="track-sub" style="margin-top:8px">${dl}${orig}${off('讲记')}${docs}</div>
+            <div class="track-sub">${dl}${orig}${off('讲记')}</div>
           </div>
         </div>
         <video controls preload="none" playsinline style="width:100%;max-height:62vh;margin-top:12px" ${collectionMediaSource(x.url)} poster="${esc(x.poster || '')}"></video>
       </div>`;
     }).join('');
-    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${body}</section>`;
+    return `${tight}<section class="pdf-panel"><h4>${esc(heading)}</h4>${body}</section>`;
   }
     function renderAlbum(a, chIdx, focusIdx, keepScroll) {
     document.title = a.title + ' · 今當知';
