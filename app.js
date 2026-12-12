@@ -905,7 +905,8 @@
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const bar = $('#topbar') ? $('#topbar').getBoundingClientRect().height : 60;
       const mobBar = $('.tree-mobile');
-      const mobH = (mobBar && getComputedStyle(mobBar).display !== 'none') ? mobBar.getBoundingClientRect().height : 0;
+      const mobSum = $('.tree-mobile > details > summary');
+      const mobH = (mobBar && getComputedStyle(mobBar).display !== 'none' && mobSum) ? (mobSum.getBoundingClientRect().height + 14) : 0;
       const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - bar - mobH - 12);
       window.scrollTo({ top: targetTop, behavior: 'smooth' });
     }));
