@@ -293,7 +293,6 @@ return {render};
     return (h ? h + ':' + p(m) : p(m)) + ':' + p(ss);
   };
   const fmtSize = b => b ? (b / 1048576).toFixed(1) + ' MB' : '';
-  const estDur = b => b ? '约 ' + Math.max(1, Math.round(b / 16000 / 60)) + ' 分钟' : '';
   const paras = t => esc(t).split(/\n\s*\n|\n/).map(s => s.trim()).filter(Boolean).map(s => '<p>' + s + '</p>').join('');
   const hl = (text, q) => {
     const e = esc(text);
@@ -943,7 +942,6 @@ return {render};
     const downloadUrl = audioDownloadUrl(it.u);
     const badges = [
       downloadUrl ? `<a class="badge" data-act="download" href="${esc(downloadUrl)}" download>下载</a>` : '',
-      it.s ? `<span>${estDur(it.s)}</span>` : '',
       `<button class="badge reading-tab" data-act="read-original" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'original'}" aria-pressed="${state.open && state.type === 'original'}"${hasOriginal ? '' : ` disabled title="${label}待补"`}>${label}</button>`,
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
       imgs.length ? `<button class="badge" data-act="text">配图 ${imgs.length}</button>` : '',
