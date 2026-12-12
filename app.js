@@ -92,7 +92,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const app = $('#app');
-  const AUDIO_HOST = 'https://audio.1500089.xyz/download/';
+  const AUDIO_HOST = 'https://archive.org/download/';
   const RAW_HOST = 'https://archive.org/download/';
   const COLLECTION_R2 = 'https://erbulvshi.com';
   const R2_MIRRORS = [
@@ -1238,7 +1238,7 @@
   /* ---------- 播放器 ---------- */
   const audio = $('#audio');
   const cur = { a: null, i: -1 };
-  const routes = new window.JDZAudioRouter(["https://mirror4.1500089.xyz", "https://mirror2.1500089.xyz", "https://audio.1500089.xyz"]);
+  const routes = new window.JDZAudioRouter(["https://archive.org"]);
   const r2Hosts = [location.origin, COLLECTION_R2, ...R2_MIRRORS]
     .filter((host, index, hosts) => R2_MIRRORS.includes(host) && hosts.indexOf(host) === index);
   const r2Routes = new window.JDZAudioRouter(r2Hosts, {r2: true});
