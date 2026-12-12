@@ -208,6 +208,9 @@
   });
   const albumById = Object.fromEntries(albums.map(a => [a.id, a]));
   const visibleAlbums = albums.filter(a => !(a.cat === QA_CAT && !a.playable.length));
+  const qaAlbum = albumById['jindangzhi_wenda_yuanban_2026'];
+  const qaCollection = !D.qa.length && qaAlbum?.playable.length ? qaAlbum : null;
+  const qaCount = qaCollection ? qaCollection.items.length : D.qa.length;
   const cats = FOUR_CATS.filter(c => c === QA_CAT ? (D.qa.length > 0 || albums.some(a => a.cat === c)) : albums.some(a => a.cat === c));
   const totalAudio = albums.reduce((n, a) => n + a.playable.length, 0);
   const totalText = albums.reduce((n, a) => n + a.items.filter(i => i.t || (i.tb || []).length || originalFor(a, i).text || originalFor(a, i).blocks.length).length, 0);
@@ -261,7 +264,7 @@
     const links = [['#/', '首页']].concat(cats.map(c => [catHref(c), c]));
     $('#nav').innerHTML = links.map(([h, t]) => `<a href="${h}" data-href="${h}">${esc(t)}</a>`).join('');
     $('#drawerNav').innerHTML = links.map(([h, t]) => {
-      const n = t === '首页' ? '' : (t === QA_CAT ? D.qa.length + ' 则' : albums.filter(a => a.cat === t).reduce((s, a) => s + a.playable.length, 0) + ' 讲');
+      const n = t === '首页' ? '' : (t === QA_CAT ? qaCount + ' 则' : albums.filter(a => a.cat === t).reduce((s, a) => s + a.playable.length, 0) + ' 讲');
       return `<a href="${h}" data-href="${h}"><span>${esc(t)}</span><small>${n}</small></a>`;
     }).join('');
   }
@@ -290,7 +293,11 @@
     isHomePage = false;
     if (parts[0] === 'c' && parts[1]) { renderCategory(parts[1]); navKey = catHref(parts[1]); }
     else if (parts[0] === 'a' && albumById[parts[1]]) { const a = albumById[parts[1]]; renderAlbum(a, parts[2], q.t, sameAlbum); navKey = catHref(a.cat); }
-    else if (parts[0] === 'qa') { renderQA(parts[1], q.id); navKey = '#/qa'; }
+    else if (parts[0] === 'qa') {
+      if (qaCollection) renderAlbum(qaCollection);
+      else renderQA(parts[1], q.id);
+      navKey = '#/qa';
+    }
     else if (parts[0] === 's') { renderSearch(parts.slice(1).join('/')); navKey = ''; }
     else { isHomePage = true; renderHome(); }
     markNav(navKey);
@@ -324,7 +331,7 @@
     const resume = lt ? `<div class="resume reveal"><span class="tag">继续收听</span><span class="t">${esc(la.title)} · ${esc(lt.n)}</span><button class="btn btn-primary btn-sm" id="resumeBtn">${ICON.play} 续听</button></div>` : '';
     const catCards = cats.map((c, idx) => {
       const m = catMeta(c);
-      const cnt = c === QA_CAT ? D.qa.length + ' 则问答' : albums.filter(a => a.cat === c).length + ' 部 · ' + albums.filter(a => a.cat === c).reduce((s, a) => s + a.playable.length, 0) + ' 讲';
+      const cnt = c === QA_CAT ? qaCount + ' 则问答' : albums.filter(a => a.cat === c).length + ' 部 · ' + albums.filter(a => a.cat === c).reduce((s, a) => s + a.playable.length, 0) + ' 讲';
       return `<a class="cat-card reveal" style="--delay:${(idx * 0.07).toFixed(2)}s" href="${catHref(c)}" data-char="${esc(m.ch)}"><span class="cat-icon">${esc(m.ch)}</span><div><h3>${esc(c)}</h3><p>${esc(m.desc)}</p><p>${cnt}</p></div></a>`;
     }).join('');
     const blocks = cats.map(c => {
@@ -395,7 +402,7 @@
         <div class="stat"><b data-target="${albums.length}">${albums.length}</b><span>部法宝</span></div>
         <div class="stat"><b data-target="${totalAudio}">${totalAudio}</b><span>讲音声</span></div>
         <div class="stat"><b data-target="${totalText}">${totalText}</b><span>篇文字</span></div>
-        <div class="stat"><b data-target="${D.qa.length}">${D.qa.length}</b><span>则问答</span></div>
+        <div class="stat"><b data-target="${qaCount}">${qaCount}</b><span>则问答</span></div>
       </div>
       ${resume}
       <section class="section"><div class="wrap">
