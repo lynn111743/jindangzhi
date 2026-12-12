@@ -808,12 +808,27 @@
     if (!e.target.classList || !e.target.classList.contains('gallery-viewport') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault(); e.stopImmediatePropagation(); moveGallery(e.target.closest('.reading-gallery'), e.key === 'ArrowLeft' ? -1 : 1);
   });
+  function audioDownloadUrl(source) {
+    if (!source) return '';
+    const content = 'https://content.250348.xyz/media/';
+    const downloads = content + 'download/';
+    if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/')) {
+      return downloads + source.slice(content.length);
+    }
+    for (const library of [AUDIO_HOST, RAW_HOST]) {
+      if (source.startsWith(library)) return downloads + 'library/' + source.slice(library.length);
+    }
+    return /^https?:\/\//i.test(source) ? source : '';
+  }
+
   function trackHTML(a, it, no, q) {
     const label = originalLabel(a);
     const original = originalFor(a, it), hasOriginal = !!(original.text.trim() || original.blocks.length), hasText = !!((it.t || '').trim() || (it.tb || []).length), imgs = it.i || [];
     const state = readingStates.get(it.key) || { open: false, type: hasOriginal ? 'original' : hasText ? 'transcript' : 'images' };
     const panelId = a.id + '-reading-' + it.idx;
+    const downloadUrl = audioDownloadUrl(it.u);
     const badges = [
+      downloadUrl ? `<a class="badge" data-act="download" href="${esc(downloadUrl)}" download>下载</a>` : '',
       it.s ? `<span>${estDur(it.s)}</span>` : '',
       `<button class="badge reading-tab" data-act="read-original" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'original'}" aria-pressed="${state.open && state.type === 'original'}"${hasOriginal ? '' : ` disabled title="${label}待补"`}>${label}</button>`,
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
