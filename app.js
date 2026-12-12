@@ -94,11 +94,9 @@
   const app = $('#app');
   const AUDIO_HOST = 'https://audio.1500089.xyz/download/';
   const RAW_HOST = 'https://archive.org/download/';
-  const COLLECTION_R2 = 'https://content.250348.xyz';
+  const COLLECTION_R2 = 'https://erbulvshi.com';
   const R2_MIRRORS = [
-    'https://250348.xyz', 'https://mirror1.250348.xyz', 'https://mirror2.1500089.xyz',
-    'https://mirror3.250348.xyz', 'https://mirror4.1500089.xyz', 'https://mirror5.250348.xyz',
-    'https://audio.1500089.xyz', 'https://audio.250348.xyz', COLLECTION_R2
+    COLLECTION_R2
   ];
   function collectionPath(source) {
     if (typeof source !== 'string' || !source.startsWith(COLLECTION_R2 + '/')) return '';
@@ -1034,7 +1032,7 @@
   });
   function audioDownloadUrl(source) {
     if (!source) return '';
-    const content = 'https://content.250348.xyz/media/';
+    const content = 'https://erbulvshi.com/media/';
     const downloads = content + 'download/';
     if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/')) {
       return collectionMediaUrl(downloads + source.slice(content.length));
@@ -1240,7 +1238,7 @@
   /* ---------- 播放器 ---------- */
   const audio = $('#audio');
   const cur = { a: null, i: -1 };
-  const routes = new window.JDZAudioRouter(["https://mirror5.250348.xyz", "https://mirror4.1500089.xyz", "https://mirror2.1500089.xyz", "https://mirror3.250348.xyz", "https://mirror1.250348.xyz", "https://audio.1500089.xyz", "https://audio.250348.xyz"]);
+  const routes = new window.JDZAudioRouter(["https://mirror4.1500089.xyz", "https://mirror2.1500089.xyz", "https://audio.1500089.xyz"]);
   const r2Hosts = [location.origin, COLLECTION_R2, ...R2_MIRRORS]
     .filter((host, index, hosts) => R2_MIRRORS.includes(host) && hosts.indexOf(host) === index);
   const r2Routes = new window.JDZAudioRouter(r2Hosts, {r2: true});
