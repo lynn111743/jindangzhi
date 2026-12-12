@@ -1264,3 +1264,13 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .nav .nav-menu a::after { display: none; }
 .nav .nav-menu a:hover { background: rgba(158, 43, 34, .07); color: var(--cinnabar); }
 .nav .nav-menu a.nav-home { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 11px; color: var(--cinnabar); }
+/* 手机抽屉：各部可展开，列出法本名，末尾回到首页 */
+.drawer-row { display: flex; align-items: stretch; border-bottom: 1px dashed var(--line-soft); }
+.drawer-row > a { flex: 1; border-bottom: 0; }
+.drawer-toggle { width: 56px; display: grid; place-items: center; color: var(--ink-3); }
+.drawer-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s; }
+.drawer-group.open .drawer-toggle svg { transform: rotate(180deg); color: var(--cinnabar); }
+.drawer-sub { display: none; background: rgba(158, 43, 34, .04); }
+.drawer-group.open .drawer-sub { display: block; }
+.drawer-nav .drawer-sub a { justify-content: flex-start; padding: 12px 24px 12px 38px; font-size: 15px; letter-spacing: 1px; color: var(--ink-2); }
+.drawer-nav .drawer-sub a.drawer-home { color: var(--cinnabar); border-bottom: 0; }

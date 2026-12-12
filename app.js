@@ -382,8 +382,17 @@
     }).join('');
     $('#drawerNav').innerHTML = links.map(([h, t]) => {
       const n = t === '首页' ? '' : (t === QA_CAT ? qaCount + ' 则' : albums.filter(a => a.cat === t).reduce((s, a) => s + a.playable.length, 0) + ' 讲');
-      return `<a href="${h}" data-href="${h}"><span>${esc(t)}</span><small>${n}</small></a>`;
+      const main = `<a href="${h}" data-href="${h}"><span>${esc(t)}</span><small>${n}</small></a>`;
+      const list = (t === '首页' || t === QA_CAT) ? [] : visibleAlbums.filter(a => a.cat === t);
+      if (!list.length) return main;
+      return `<div class="drawer-group"><div class="drawer-row">${main}<button type="button" class="drawer-toggle" aria-label="展开${esc(t)}法本" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div><div class="drawer-sub">${list.map(a => `<a href="${pretty('#/a/' + enc(a.id))}">${esc(a.title)}</a>`).join('')}<a class="drawer-home" href="#/">回到首页</a></div></div>`;
     }).join('');
+    $('#drawerNav').onclick = e => {
+      const b = e.target.closest('.drawer-toggle');
+      if (!b) return;
+      const g = b.closest('.drawer-group'), open = g.classList.toggle('open');
+      b.setAttribute('aria-expanded', open);
+    };
   }
   function markNav(key) {
     $$('#nav a, #drawerNav a').forEach(a => a.classList.toggle('active', a.dataset.href === key));
