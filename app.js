@@ -995,8 +995,10 @@
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
       imgs.length ? `<button class="badge" data-act="text">配图 ${imgs.length}</button>` : '',
       it.p ? `<a class="badge" href="${esc(pdfUrl(a, it.p))}" target="_blank" rel="noopener">PDF</a>` : '',
-      ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
+      ...(it.attachments || []).filter(x => x.kind !== 'video' && /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${esc(x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
     ].filter(Boolean).join('');
+    const trackVideos = (it.attachments || []).filter(x => x.kind === 'video' && /^https?:\/\//i.test(x.url || ''));
+    const videoBody = trackVideos.map(x => `<div class="track-video"><video controls preload="none" playsinline style="width:100%;max-height:65vh;background:#000;border-radius:8px" ${collectionMediaSource(x.url)}></video></div>`).join('');
     const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${renderOriginal(original)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
     return `<div class="track${state.open ? ' open' : ''}" data-idx="${it.idx}">
       <div class="track-row">
@@ -1006,7 +1008,7 @@
           <div class="track-name">${hl(it.n, q)}</div>
           <div class="track-sub">${badges}</div>
         </div>
-      </div>${body}
+      </div>${videoBody}${body}
     </div>`;
   }
   function updateReadRow(a, idx, type, open = true) {
