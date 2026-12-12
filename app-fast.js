@@ -612,13 +612,19 @@ return {render};
     if (!chapterExpansion.has(albumState.a.id)) chapterExpansion.set(albumState.a.id, new Map());
     chapterExpansion.get(albumState.a.id).set(el.dataset.chapterBranch, el.open);
   }, true);
+  function albumVideos(a) {
+    const entries = (a.materials || []).concat(a.items.flatMap(item => item.attachments || []));
+    const videos = entries.filter(x => x.kind === 'video' && /^https?:\/\//i.test(x.url || ''));
+    return [...new Map(videos.map(video => [video.url, video])).values()];
+  }
   function cloudMaterials(rows, heading) {
     if (!rows.length) return '';
     return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" src="${esc(x.url)}"></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" src="${esc(x.url)}" alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(x.url)}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
   }
   function renderAlbum(a, chIdx, focusIdx, keepScroll) {
     document.title = a.title + ' · 今當知';
-    const videoCount = (a.materials || []).filter(x => x.kind === 'video' && /^https?:\/\//i.test(x.url || '')).length;
+    const availableVideos = albumVideos(a);
+    const videoCount = availableVideos.length;
     const ch = chIdx != null && chIdx !== '' && a.groups[+chIdx] ? +chIdx : -1;
     const multi = a.groups.length > 1 || a.groups.some(g => g.name.includes(CHAPTER_SEP));
     const pdfCount = a.pdfs.length + (a.pdf && !a.pdfs.some(p => p.n === a.pdf.n) ? 1 : 0);
@@ -671,7 +677,7 @@ return {render};
       if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
     }
     const videos = focusIdx == null && (sameView ? albumState.videos : videoCount > 0 && !a.items.length);
-    albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE, videos };
+    albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE, videos, availableVideos };
     $('#filterInput').value = albumState.filter;
     if (focusIdx != null) {
       const pos = currentList().findIndex(it => it.idx === +focusIdx);
@@ -690,10 +696,10 @@ return {render};
     return items;
   }
   function drawTracks() {
-    const { a, ch, filter, videos } = albumState;
+    const { a, ch, filter, videos, availableVideos } = albumState;
     const path = ch >= 0 ? a.groups[ch].name : '';
     const query = filter.toLowerCase();
-    const materials = (a.materials || []).filter(x =>
+    const materials = (videos ? availableVideos : (a.materials || [])).filter(x =>
       /^https?:\/\//i.test(x.url || '') && (x.kind === 'video') === videos &&
       (!path || x.chapter === path || (x.chapter || '').startsWith(path + CHAPTER_SEP)) &&
       (!query || (x.name + ' ' + (x.chapter || '')).toLowerCase().includes(query))
