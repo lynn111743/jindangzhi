@@ -146,14 +146,23 @@
     return a.cat === '经部' || a.cat === '律部' ? '法本' : '原文';
   }
   function originalFor(a, it) {
-    if ((it.o || '').trim() || (it.ob || []).length) return { text: it.o || '', source: it.os || '', blocks: it.ob || [] };
+    const files = it.sourceFiles || [];
+    if ((it.o || '').trim() || (it.ob || []).length) return { text: it.o || '', source: it.os || '', blocks: it.ob || [], files };
     let path = it.c || '';
     while (path) {
       const doc = (a.originals || {})[path];
-      if (doc && ((doc.originalText || '').trim() || (doc.originalBlocks || []).length)) return { text: doc.originalText || '', source: doc.originalSource || '', blocks: doc.originalBlocks || [] };
+      if (doc && ((doc.originalText || '').trim() || (doc.originalBlocks || []).length)) return { text: doc.originalText || '', source: doc.originalSource || '', blocks: doc.originalBlocks || [], files };
       path = path.includes(CHAPTER_SEP) ? path.slice(0, path.lastIndexOf(CHAPTER_SEP)) : '';
     }
-    return { text: '', source: '', blocks: [] };
+    return { text: '', source: '', blocks: [], files };
+  }
+  function hasOriginalReading(original) {
+    return !!(original.text.trim() || original.blocks.length || original.files.length);
+  }
+  function renderOriginal(original) {
+    return `${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}${original.files.map(file =>
+      `<p><a class="badge" href="${esc(collectionMediaUrl(file.url))}" target="_blank" rel="noopener">${esc(file.name)}</a></p>`
+    ).join('')}`;
   }
 
   /* ---------- 首页卷首法语（可在此自由增删或修改） ---------- */
@@ -221,7 +230,75 @@
   }
 
   /* ---------- 数据预处理 ---------- */
+  function topicTitle(name) {
+    return (name || '').normalize('NFC').replace(/\.(?:mp3|m4a|wav|mp4|png|jpg|jpeg|webp|gif|docx?|txt|pdf)$/i, '').trim();
+  }
+  function organizeTopicOriginals(a) {
+    if (a.id !== 'jindangzhi_zhuanti_yuanban_2026') return;
+    const titles = new Map();
+    const addTitle = item => {
+      const title = topicTitle(item.n);
+      titles.set(title, titles.has(title) ? null : item);
+    };
+    a.items.forEach(addTitle);
+    const findItem = material => {
+      const title = topicTitle(material.name);
+      const variant = title.replace(/\s*[（(](?:原图|配图)[）)]$/, '').trim();
+      return titles.get(topicTitle(material.questionKey)) || titles.get(title) || titles.get(variant) ||
+        (material.kind === 'image' && titles.get(variant.replace(/[ _-]*\d+$/, ''))) || null;
+    };
+    const isOriginal = item => ['document', 'image'].includes(item.kind) && /^https?:\/\//i.test(item.url || '');
+    const pictures = new Map();
+    const addOriginal = (item, file) => {
+      if (file.kind === 'image') {
+        const group = pictures.get(item) || new Map();
+        group.set(file.url, {src: file.url, name: file.name});
+        pictures.set(item, group);
+      } else {
+        item.sourceFiles ||= [];
+        if (!item.sourceFiles.some(other => other.url === file.url)) item.sourceFiles.push(file);
+      }
+    };
+    for (const item of a.items) {
+      if (!item.attachments) continue;
+      item.attachments.filter(isOriginal).forEach(file => addOriginal(item, file));
+      item.attachments = item.attachments.filter(file => !isOriginal(file));
+    }
+    a.materials = (a.materials || []).filter(file => {
+      if (!isOriginal(file)) return true;
+      let item = findItem(file);
+      if (!item) {
+        item = {n: topicTitle(file.name), u: '', s: 0, c: file.chapter || a.title, t: '', i: [], p: ''};
+        a.items.push(item);
+        addTitle(item);
+      }
+      addOriginal(item, file);
+      return false;
+    });
+    for (const [item, group] of pictures) {
+      const blocks = (item.ob || []).slice();
+      const embedded = blocks.flatMap(block => block.images || []);
+      const images = [...group.values()].filter(image => !embedded.some(other =>
+        other.src === image.src || (other.name && topicTitle(other.name) === topicTitle(image.name))));
+      if (!images.length) continue;
+      if (!blocks.length && (item.o || '').trim()) blocks.push({type: 'paragraph', text: item.o});
+      blocks.push({type: 'gallery', images});
+      item.ob = blocks;
+    }
+    a.videoOriginals = new Map();
+    for (const item of a.items) {
+      for (const file of item.attachments || []) if (file.kind === 'video') a.videoOriginals.set(file.url, item);
+    }
+    for (const file of a.materials) {
+      if (file.kind === 'video') {
+        const item = findItem(file);
+        if (item) a.videoOriginals.set(file.url, item);
+      }
+    }
+  }
+
   const albums = D.albums.map((a, ai) => {
+    organizeTopicOriginals(a);
     a.cat = mapCategory(a);
     a.items.forEach((it, i) => { it.idx = i; it.key = a.id + '#' + i; });
     // 按篇章顺序分组
@@ -247,7 +324,7 @@
   const qaCount = qaCollection ? qaCollection.items.length : D.qa.length;
   const cats = FOUR_CATS.filter(c => c === QA_CAT ? (D.qa.length > 0 || albums.some(a => a.cat === c)) : albums.some(a => a.cat === c));
   const totalAudio = albums.reduce((n, a) => n + a.playable.length, 0);
-  const totalText = albums.reduce((n, a) => n + a.items.filter(i => i.t || (i.tb || []).length || originalFor(a, i).text || originalFor(a, i).blocks.length).length, 0);
+  const totalText = albums.reduce((n, a) => n + a.items.filter(i => i.t || (i.tb || []).length || hasOriginalReading(originalFor(a, i))).length, 0);
 
   /* ---------- 工具函数 ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -692,9 +769,16 @@
     const videos = entries.filter(x => x.kind === 'video' && /^https?:\/\//i.test(x.url || ''));
     return [...new Map(videos.map(video => [video.url, video])).values()];
   }
-  function cloudMaterials(rows, heading) {
+  function videoOriginal(a, url) {
+    const item = a.videoOriginals?.get(url);
+    if (!item) return '';
+    const original = originalFor(a, item);
+    if (!hasOriginalReading(original)) return '';
+    return `<details><summary>原文</summary><div class="reading-paragraph">${renderOriginal(original)}</div></details>`;
+  }
+  function cloudMaterials(rows, heading, a) {
     if (!rows.length) return '';
-    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" ${collectionMediaSource(x.url)}></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" ${collectionMediaSource(x.url)} alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
+    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" ${collectionMediaSource(x.url)}></video>${videoOriginal(a, x.url)}` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" ${collectionMediaSource(x.url)} alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
   }
   function renderAlbum(a, chIdx, focusIdx, keepScroll) {
     document.title = a.title + ' · 今當知';
@@ -708,7 +792,7 @@
       a.pdf ? `<a class="btn btn-ghost" href="${esc(a.pdf.u)}" target="_blank" rel="noopener">${ICON.book} 阅读法本</a>` : '',
       pdfCount > 1 ? `<a class="btn btn-ghost" href="#pdfs" id="toPdfs">讲义 PDF（${pdfCount}）</a>` : ''
     ].join('');
-    const desc = `<span>${esc(a.cat)}</span><span><b>${a.playable.length}</b> 讲</span>${multi ? `<span><b>${a.groups.length}</b> 篇</span>` : ''}${a.items.some(i => i.t || (i.tb || []).length || originalFor(a, i).text || originalFor(a, i).blocks.length) ? `<span>含文字 <b>${a.items.filter(i => i.t || (i.tb || []).length || originalFor(a, i).text || originalFor(a, i).blocks.length).length}</b> 篇</span>` : ''}`;
+    const desc = `<span>${esc(a.cat)}</span><span><b>${a.playable.length}</b> 讲</span>${multi ? `<span><b>${a.groups.length}</b> 篇</span>` : ''}${a.items.some(i => i.t || (i.tb || []).length || hasOriginalReading(originalFor(a, i))) ? `<span>含文字 <b>${a.items.filter(i => i.t || (i.tb || []).length || hasOriginalReading(originalFor(a, i))).length}</b> 篇</span>` : ''}`;
     const chLinks = chapterLinks(a, ch, focusIdx);
     const sameView = keepScroll && albumState && albumState.a === a && $('.album-layout');
     if (!sameView) {
@@ -761,7 +845,7 @@
     drawTracks();
     if (focusIdx != null) {
       const el = $(`.track[data-idx="${+focusIdx}"]`);
-      if (el) { const it = a.items[+focusIdx]; updateReadRow(a, +focusIdx, (readingStates.get(it.key) || {}).type || ((originalFor(a, it).text || originalFor(a, it).blocks.length) ? 'original' : 'transcript'), true); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }
+      if (el) { const it = a.items[+focusIdx]; updateReadRow(a, +focusIdx, (readingStates.get(it.key) || {}).type || (hasOriginalReading(originalFor(a, it)) ? 'original' : 'transcript'), true); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }
     }
   }
   function currentList() {
@@ -787,7 +871,7 @@
     $('#filterInput').placeholder = videos ? '在本部中查找视频……' : '在本部中查找讲次……';
     $('#audioTrackGroup').hidden = videos;
     const materialList = $('#cloudMaterialList');
-    materialList.innerHTML = cloudMaterials(materials, videos ? '视频' : '文稿与配图');
+    materialList.innerHTML = cloudMaterials(materials, videos ? '视频' : '文稿与配图', a);
     if (videos) {
       if (moreObs) moreObs.disconnect();
       $('#trackCount').textContent = filter ? `找到 ${materials.length} 个视频` : `共 ${materials.length} 个视频`;
@@ -900,7 +984,7 @@
 
   function trackHTML(a, it, no, q) {
     const label = originalLabel(a);
-    const original = originalFor(a, it), hasOriginal = !!(original.text.trim() || original.blocks.length), hasText = !!((it.t || '').trim() || (it.tb || []).length), imgs = it.i || [];
+    const original = originalFor(a, it), hasOriginal = hasOriginalReading(original), hasText = !!((it.t || '').trim() || (it.tb || []).length), imgs = it.i || [];
     const state = readingStates.get(it.key) || { open: false, type: hasOriginal ? 'original' : hasText ? 'transcript' : 'images' };
     const panelId = a.id + '-reading-' + it.idx;
     const downloadUrl = audioDownloadUrl(it.u);
@@ -913,7 +997,7 @@
       it.p ? `<a class="badge" href="${esc(pdfUrl(a, it.p))}" target="_blank" rel="noopener">PDF</a>` : '',
       ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
     ].filter(Boolean).join('');
-    const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
+    const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${renderOriginal(original)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
     return `<div class="track${state.open ? ' open' : ''}" data-idx="${it.idx}">
       <div class="track-row">
         <span class="track-no">${no}</span>
@@ -951,7 +1035,7 @@
   }
   function openReader(a, idx) {
     const it = a.items[idx], original = originalFor(a, it);
-    let state = readingStates.get(it.key) || { type: (original.text || original.blocks.length) ? 'original' : (it.t || (it.tb || []).length) ? 'transcript' : 'images', open: true };
+    let state = readingStates.get(it.key) || { type: hasOriginalReading(original) ? 'original' : (it.t || (it.tb || []).length) ? 'transcript' : 'images', open: true };
     if (!readerDialog) {
       readerDialog = document.createElement('dialog'); readerDialog.className = 'reading-dialog'; document.body.append(readerDialog);
       readerDialog.addEventListener('click', e => {
@@ -966,7 +1050,7 @@
     readerContext = { a, idx };
     const label = originalLabel(a);
     readerDialog.setAttribute('aria-label', label + '与讲记专注阅读');
-    readerDialog.innerHTML = `<header class="reading-dialog-head"><div><p class="reading-source">${esc(a.title)}${it.c ? ' · ' + esc(it.c) : ''}</p><h2>${esc(it.n)}</h2></div><button class="badge" data-reader="close">返回目录</button></header><nav class="reading-dialog-tabs" aria-label="阅读内容">${original.text || original.blocks.length ? `<button class="badge${state.type === 'original' ? ' on' : ''}" data-reader="original" aria-pressed="${state.type === 'original'}">${label}</button>` : ''}${it.t || (it.tb || []).length ? `<button class="badge${state.type === 'transcript' ? ' on' : ''}" data-reader="transcript" aria-pressed="${state.type === 'transcript'}">讲记</button>` : ''}${it.i && it.i.length ? `<button class="badge${state.type === 'images' ? ' on' : ''}" data-reader="images">配图</button>` : ''}</nav><article class="reading-dialog-body">${state.type === 'original' ? `${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}` : state.type === 'transcript' ? renderReadingBlocks(it.tb, it.t || '') : (it.i || []).map(n => `<figure><img src="${esc(imgUrl(a, n))}" alt="${esc(n)}"></figure>`).join('')}</article><footer class="reading-dialog-footer">${it.u ? '<button class="btn btn-primary btn-sm" data-reader="play">播放本讲</button><span data-reader-time aria-live="off"></span>' : '<span>本讲暂无音频</span>'}</footer>`;
+    readerDialog.innerHTML = `<header class="reading-dialog-head"><div><p class="reading-source">${esc(a.title)}${it.c ? ' · ' + esc(it.c) : ''}</p><h2>${esc(it.n)}</h2></div><button class="badge" data-reader="close">返回目录</button></header><nav class="reading-dialog-tabs" aria-label="阅读内容">${hasOriginalReading(original) ? `<button class="badge${state.type === 'original' ? ' on' : ''}" data-reader="original" aria-pressed="${state.type === 'original'}">${label}</button>` : ''}${it.t || (it.tb || []).length ? `<button class="badge${state.type === 'transcript' ? ' on' : ''}" data-reader="transcript" aria-pressed="${state.type === 'transcript'}">讲记</button>` : ''}${it.i && it.i.length ? `<button class="badge${state.type === 'images' ? ' on' : ''}" data-reader="images">配图</button>` : ''}</nav><article class="reading-dialog-body">${state.type === 'original' ? renderOriginal(original) : state.type === 'transcript' ? renderReadingBlocks(it.tb, it.t || '') : (it.i || []).map(n => `<figure><img src="${esc(imgUrl(a, n))}" alt="${esc(n)}"></figure>`).join('')}</article><footer class="reading-dialog-footer">${it.u ? '<button class="btn btn-primary btn-sm" data-reader="play">播放本讲</button><span data-reader-time aria-live="off"></span>' : '<span>本讲暂无音频</span>'}</footer>`;
     if (!readerDialog.open) readerDialog.showModal();
     if (it.u) updateReaderControls();
   }
@@ -987,7 +1071,7 @@
       e.stopPropagation(); openReader(a, idx);
     } else if (act === 'text') {
       e.stopPropagation(); const previous = readingStates.get(a.items[idx].key);
-      updateReadRow(a, idx, (a.items[idx].i || []).length ? 'images' : (originalFor(a, a.items[idx]).text || originalFor(a, a.items[idx]).blocks.length) ? 'original' : 'transcript', !(previous && previous.open));
+      updateReadRow(a, idx, (a.items[idx].i || []).length ? 'images' : hasOriginalReading(originalFor(a, a.items[idx])) ? 'original' : 'transcript', !(previous && previous.open));
     }
   });
 
