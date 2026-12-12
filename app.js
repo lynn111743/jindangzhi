@@ -4,6 +4,8 @@
     constructor(hosts, options) {
       const o = options || {};
       this.hosts = hosts;
+      this.r2 = o.r2 || false;
+      this.scoreKey = this.r2 ? 'jdz_r2_audio_routes_v1' : 'jdz_audio_routes_v2';
       this.fetch = o.fetch || root.fetch.bind(root);
       this.now = o.now || Date.now;
       this.storage = o.storage;
@@ -12,7 +14,7 @@
       this.timeout = o.timeout || 4500;
       this.scores = {};
       this.controllers = [];
-      try { const scores = JSON.parse(this.storage.getItem('jdz_audio_routes_v2') || '{}');
+      try { const scores = JSON.parse(this.storage.getItem(this.scoreKey) || '{}');
         if (scores && typeof scores === 'object') for (const [host, value] of Object.entries(scores)) {
           if (this.hosts.includes(host) && value && Number.isFinite(value.ms) && value.ms > 0 && Number.isFinite(value.at)) this.scores[host] = value;
         }
@@ -21,6 +23,7 @@
     candidates(original) {
       let u;
       try { u = new URL(original); } catch (_) { return [original]; }
+      if (this.r2) return this.hosts.map(host => host + u.pathname + u.search);
       if (![...this.hosts, 'https://archive.org'].includes(u.origin) || !u.pathname.startsWith('/download/')) return [original];
       const urls = this.hosts.map(h => h + u.pathname + u.search);
       if (!urls.includes(original) && u.origin !== 'https://archive.org') urls.unshift(original);
@@ -69,7 +72,7 @@
       }));
       if (this.controllers === controllers) {
         this.controllers = [];
-        try { this.storage.setItem('jdz_audio_routes_v2', JSON.stringify(this.scores)); } catch (_) {}
+        try { this.storage.setItem(this.scoreKey, JSON.stringify(this.scores)); } catch (_) {}
       }
       return this.order(original);
     }
@@ -90,6 +93,34 @@
   const app = $('#app');
   const AUDIO_HOST = 'https://audio.1500089.xyz/download/';
   const RAW_HOST = 'https://archive.org/download/';
+  const COLLECTION_R2 = 'https://content.250348.xyz';
+  const R2_MIRRORS = [
+    'https://250348.xyz', 'https://mirror1.250348.xyz', 'https://mirror2.1500089.xyz',
+    'https://mirror3.250348.xyz', 'https://mirror4.1500089.xyz', 'https://mirror5.250348.xyz',
+    'https://audio.1500089.xyz', 'https://audio.250348.xyz', COLLECTION_R2
+  ];
+  function collectionPath(source) {
+    if (typeof source !== 'string' || !source.startsWith(COLLECTION_R2 + '/')) return '';
+    const path = source.slice(COLLECTION_R2.length);
+    return /^\/media\/(?:download\/)?(?:qa|topic)\//.test(path) ? path : '';
+  }
+  function collectionMediaUrl(source) {
+    const path = collectionPath(source);
+    return path && R2_MIRRORS.includes(location.origin) ? location.origin + path : source;
+  }
+  function collectionMediaSource(source) {
+    const url = collectionMediaUrl(source);
+    return `src="${esc(url)}"${url !== source ? ` data-r2-fallback="${esc(source)}"` : ''}`;
+  }
+  document.addEventListener('error', event => {
+    const media = event.target;
+    if (!media?.dataset?.r2Fallback) return;
+    const fallback = media.dataset.r2Fallback;
+    delete media.dataset.r2Fallback;
+    const playing = media instanceof HTMLVideoElement && !media.paused;
+    media.src = fallback;
+    if (playing) media.play().catch(() => {});
+  }, true);
   const PAGE = 60;
   const QA_CAT = '问答';
   const CHAPTER_SEP = ' / ';
@@ -663,7 +694,7 @@
   }
   function cloudMaterials(rows, heading) {
     if (!rows.length) return '';
-    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" src="${esc(x.url)}"></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" src="${esc(x.url)}" alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(x.url)}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
+    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" ${collectionMediaSource(x.url)}></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" ${collectionMediaSource(x.url)} alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
   }
   function renderAlbum(a, chIdx, focusIdx, keepScroll) {
     document.title = a.title + ' · 今當知';
@@ -806,7 +837,7 @@
       if (block.type !== 'gallery') return '';
       const images = (block.images || []).filter(img => readingImageSource(img.src));
       if (!images.length) return '';
-      return `<section class="reading-gallery" aria-label="插图组，共 ${images.length} 张"><div class="gallery-viewport" tabindex="0" aria-label="左右滑动查看插图">${images.map((img, i) => `<figure class="gallery-slide"><button class="reading-image" data-image-src="${esc(img.src)}" data-image-caption="${esc(img.caption || img.name || '')}" aria-label="放大第 ${i + 1} 张插图"><img loading="lazy" src="${esc(img.src)}" alt="${esc(img.caption || img.name || '插图 ' + (i + 1))}"></button>${img.caption ? `<figcaption>${esc(img.caption)}</figcaption>` : ''}</figure>`).join('')}</div><div class="gallery-controls"><button class="badge" data-gallery-step="-1" aria-label="上一张插图" disabled>上一张</button><output class="gallery-counter" aria-live="polite">1 / ${images.length}</output><button class="badge" data-gallery-step="1" aria-label="下一张插图"${images.length < 2 ? ' disabled' : ''}>下一张</button></div>${block.caption ? `<p class="gallery-caption">${esc(block.caption)}</p>` : ''}</section>`;
+      return `<section class="reading-gallery" aria-label="插图组，共 ${images.length} 张"><div class="gallery-viewport" tabindex="0" aria-label="左右滑动查看插图">${images.map((img, i) => `<figure class="gallery-slide"><button class="reading-image" data-image-src="${esc(img.src)}" data-image-caption="${esc(img.caption || img.name || '')}" aria-label="放大第 ${i + 1} 张插图"><img loading="lazy" ${collectionMediaSource(img.src)} alt="${esc(img.caption || img.name || '插图 ' + (i + 1))}"></button>${img.caption ? `<figcaption>${esc(img.caption)}</figcaption>` : ''}</figure>`).join('')}</div><div class="gallery-controls"><button class="badge" data-gallery-step="-1" aria-label="上一张插图" disabled>上一张</button><output class="gallery-counter" aria-live="polite">1 / ${images.length}</output><button class="badge" data-gallery-step="1" aria-label="下一张插图"${images.length < 2 ? ' disabled' : ''}>下一张</button></div>${block.caption ? `<p class="gallery-caption">${esc(block.caption)}</p>` : ''}</section>`;
     }).join('');
   }
   function moveGallery(gallery, step) {
@@ -830,7 +861,13 @@
       $('[data-image-close]', imageViewer).onclick = () => imageViewer.close();
       $('[data-image-size]', imageViewer).onclick = () => { imageViewer.classList.toggle('image-actual-size'); $('[data-image-size]', imageViewer).textContent = imageViewer.classList.contains('image-actual-size') ? '适应窗口' : '查看原尺寸'; };
     }
-    const img = $('img', imageViewer); img.src = picture.dataset.imageSrc; img.alt = picture.dataset.imageCaption || '插图';
+    const img = $('img', imageViewer);
+    const source = picture.dataset.imageSrc;
+    const url = collectionMediaUrl(source);
+    if (url !== source) img.dataset.r2Fallback = source;
+    else delete img.dataset.r2Fallback;
+    img.src = url;
+    img.alt = picture.dataset.imageCaption || '插图';
     $('p', imageViewer).textContent = picture.dataset.imageCaption || '';
     imageViewer.classList.remove('image-actual-size'); $('[data-image-size]', imageViewer).textContent = '查看原尺寸';
     imageViewer.showModal();
@@ -853,7 +890,7 @@
     const content = 'https://content.250348.xyz/media/';
     const downloads = content + 'download/';
     if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/')) {
-      return downloads + source.slice(content.length);
+      return collectionMediaUrl(downloads + source.slice(content.length));
     }
     for (const library of [AUDIO_HOST, RAW_HOST]) {
       if (source.startsWith(library)) return downloads + 'library/' + source.slice(library.length);
@@ -874,7 +911,7 @@
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
       imgs.length ? `<button class="badge" data-act="text">配图 ${imgs.length}</button>` : '',
       it.p ? `<a class="badge" href="${esc(pdfUrl(a, it.p))}" target="_blank" rel="noopener">PDF</a>` : '',
-      ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
+      ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
     ].filter(Boolean).join('');
     const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
     return `<div class="track${state.open ? ' open' : ''}" data-idx="${it.idx}">
@@ -1047,6 +1084,11 @@
   const audio = $('#audio');
   const cur = { a: null, i: -1 };
   const routes = new window.JDZAudioRouter(["https://mirror5.250348.xyz", "https://mirror4.1500089.xyz", "https://mirror2.1500089.xyz", "https://mirror3.250348.xyz", "https://mirror1.250348.xyz", "https://audio.1500089.xyz", "https://audio.250348.xyz"]);
+  const r2Hosts = [location.origin, COLLECTION_R2, ...R2_MIRRORS]
+    .filter((host, index, hosts) => R2_MIRRORS.includes(host) && hosts.indexOf(host) === index);
+  const r2Routes = new window.JDZAudioRouter(r2Hosts, {r2: true});
+  function audioRoutes(source) { return collectionPath(source) ? r2Routes : routes; }
+  function cancelAudioRoutes() { routes.cancel(); r2Routes.cancel(); }
   let routeToken = 0, routeTimer;
   function clearRouteTimer() { clearTimeout(routeTimer); }
   function armRouteTimer() {
@@ -1073,7 +1115,7 @@
   }
   function switchRoute() {
     if (!cur.a) return;
-    const it = cur.a.items[cur.i], next = routes.order(it.u).find(url => !cur.tried.has(url));
+    const it = cur.a.items[cur.i], next = audioRoutes(it.u).order(it.u).find(url => !cur.tried.has(url));
     clearRouteTimer();
     if (!next) { toast('音频暂时无法加载，请稍后再试'); return; }
     const pos = Math.max(cur.resume || 0, Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
@@ -1091,10 +1133,11 @@
   function playTrack(a, idx, startAt) {
     const it = a.items[idx]; if (!it || !it.u) return;
     const token = ++routeToken;
-    routes.cancel(); cur.a = a; cur.i = idx; cur.tried = new Set();
+    cancelAudioRoutes(); cur.a = a; cur.i = idx; cur.tried = new Set();
     const pos = startAt != null ? startAt : (store.get('pos', {})[it.key] || 0);
-    cur.resume = pos; loadRoute(routes.order(it.u)[0], pos);
-    routes.rank(it.u).then(order => {
+    const router = audioRoutes(it.u);
+    cur.resume = pos; loadRoute(router.order(it.u)[0], pos);
+    router.rank(it.u).then(order => {
       if (token !== routeToken || audio.paused || audio.readyState >= 2) return;
       const fastest = order.find(url => !cur.tried.has(url));
       if (fastest && fastest === order[0]) loadRoute(fastest, Math.max(cur.resume || 0, audio.currentTime || 0));
@@ -1165,7 +1208,7 @@
   const showSpeed = () => speedBtn.textContent = (speed % 1 ? String(speed) : speed.toFixed(1)) + '×';
   showSpeed();
   speedBtn.onclick = () => { speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length]; audio.playbackRate = speed; store.set('speed', speed); showSpeed(); toast('播放速度 ' + speedBtn.textContent); };
-  $('#closePlayer').onclick = () => { ++routeToken; routes.cancel(); clearRouteTimer(); audio.pause(); document.body.classList.remove('has-player'); document.documentElement.style.setProperty('--player-h', '0px'); };
+  $('#closePlayer').onclick = () => { ++routeToken; cancelAudioRoutes(); clearRouteTimer(); audio.pause(); document.body.classList.remove('has-player'); document.documentElement.style.setProperty('--player-h', '0px'); };
   $('#playerInfo').onclick = () => { if (cur.a) location.hash = '#/a/' + enc(cur.a.id) + '?t=' + cur.i; };
   if ('mediaSession' in navigator) {
     const ms = navigator.mediaSession;

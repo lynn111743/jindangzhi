@@ -53,6 +53,34 @@ return {render};
   const app = $('#app');
   const AUDIO_HOST = 'https://audio.1500089.xyz/download/';
   const RAW_HOST = 'https://archive.org/download/';
+  const COLLECTION_R2 = 'https://content.250348.xyz';
+  const R2_MIRRORS = [
+    'https://250348.xyz', 'https://mirror1.250348.xyz', 'https://mirror2.1500089.xyz',
+    'https://mirror3.250348.xyz', 'https://mirror4.1500089.xyz', 'https://mirror5.250348.xyz',
+    'https://audio.1500089.xyz', 'https://audio.250348.xyz', COLLECTION_R2
+  ];
+  function collectionPath(source) {
+    if (typeof source !== 'string' || !source.startsWith(COLLECTION_R2 + '/')) return '';
+    const path = source.slice(COLLECTION_R2.length);
+    return /^\/media\/(?:download\/)?(?:qa|topic)\//.test(path) ? path : '';
+  }
+  function collectionMediaUrl(source) {
+    const path = collectionPath(source);
+    return path && R2_MIRRORS.includes(location.origin) ? location.origin + path : source;
+  }
+  function collectionMediaSource(source) {
+    const url = collectionMediaUrl(source);
+    return `src="${esc(url)}"${url !== source ? ` data-r2-fallback="${esc(source)}"` : ''}`;
+  }
+  document.addEventListener('error', event => {
+    const media = event.target;
+    if (!media?.dataset?.r2Fallback) return;
+    const fallback = media.dataset.r2Fallback;
+    delete media.dataset.r2Fallback;
+    const playing = media instanceof HTMLVideoElement && !media.paused;
+    media.src = fallback;
+    if (playing) media.play().catch(() => {});
+  }, true);
   const PAGE = 60;
   const QA_CAT = '问答';
   const CHAPTER_SEP = ' / ';
@@ -619,7 +647,7 @@ return {render};
   }
   function cloudMaterials(rows, heading) {
     if (!rows.length) return '';
-    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" src="${esc(x.url)}"></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" src="${esc(x.url)}" alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(x.url)}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
+    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" ${collectionMediaSource(x.url)}></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" ${collectionMediaSource(x.url)} alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
   }
   function renderAlbum(a, chIdx, focusIdx, keepScroll) {
     document.title = a.title + ' · 今當知';
@@ -762,7 +790,7 @@ return {render};
       if (block.type !== 'gallery') return '';
       const images = (block.images || []).filter(img => readingImageSource(img.src));
       if (!images.length) return '';
-      return `<section class="reading-gallery" aria-label="插图组，共 ${images.length} 张"><div class="gallery-viewport" tabindex="0" aria-label="左右滑动查看插图">${images.map((img, i) => `<figure class="gallery-slide"><button class="reading-image" data-image-src="${esc(img.src)}" data-image-caption="${esc(img.caption || img.name || '')}" aria-label="放大第 ${i + 1} 张插图"><img loading="lazy" src="${esc(img.src)}" alt="${esc(img.caption || img.name || '插图 ' + (i + 1))}"></button>${img.caption ? `<figcaption>${esc(img.caption)}</figcaption>` : ''}</figure>`).join('')}</div><div class="gallery-controls"><button class="badge" data-gallery-step="-1" aria-label="上一张插图" disabled>上一张</button><output class="gallery-counter" aria-live="polite">1 / ${images.length}</output><button class="badge" data-gallery-step="1" aria-label="下一张插图"${images.length < 2 ? ' disabled' : ''}>下一张</button></div>${block.caption ? `<p class="gallery-caption">${esc(block.caption)}</p>` : ''}</section>`;
+      return `<section class="reading-gallery" aria-label="插图组，共 ${images.length} 张"><div class="gallery-viewport" tabindex="0" aria-label="左右滑动查看插图">${images.map((img, i) => `<figure class="gallery-slide"><button class="reading-image" data-image-src="${esc(img.src)}" data-image-caption="${esc(img.caption || img.name || '')}" aria-label="放大第 ${i + 1} 张插图"><img loading="lazy" ${collectionMediaSource(img.src)} alt="${esc(img.caption || img.name || '插图 ' + (i + 1))}"></button>${img.caption ? `<figcaption>${esc(img.caption)}</figcaption>` : ''}</figure>`).join('')}</div><div class="gallery-controls"><button class="badge" data-gallery-step="-1" aria-label="上一张插图" disabled>上一张</button><output class="gallery-counter" aria-live="polite">1 / ${images.length}</output><button class="badge" data-gallery-step="1" aria-label="下一张插图"${images.length < 2 ? ' disabled' : ''}>下一张</button></div>${block.caption ? `<p class="gallery-caption">${esc(block.caption)}</p>` : ''}</section>`;
     }).join('');
   }
   function moveGallery(gallery, step) {
@@ -786,7 +814,13 @@ return {render};
       $('[data-image-close]', imageViewer).onclick = () => imageViewer.close();
       $('[data-image-size]', imageViewer).onclick = () => { imageViewer.classList.toggle('image-actual-size'); $('[data-image-size]', imageViewer).textContent = imageViewer.classList.contains('image-actual-size') ? '适应窗口' : '查看原尺寸'; };
     }
-    const img = $('img', imageViewer); img.src = picture.dataset.imageSrc; img.alt = picture.dataset.imageCaption || '插图';
+    const img = $('img', imageViewer);
+    const source = picture.dataset.imageSrc;
+    const url = collectionMediaUrl(source);
+    if (url !== source) img.dataset.r2Fallback = source;
+    else delete img.dataset.r2Fallback;
+    img.src = url;
+    img.alt = picture.dataset.imageCaption || '插图';
     $('p', imageViewer).textContent = picture.dataset.imageCaption || '';
     imageViewer.classList.remove('image-actual-size'); $('[data-image-size]', imageViewer).textContent = '查看原尺寸';
     imageViewer.showModal();
@@ -809,7 +843,7 @@ return {render};
     const content = 'https://content.250348.xyz/media/';
     const downloads = content + 'download/';
     if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/')) {
-      return downloads + source.slice(content.length);
+      return collectionMediaUrl(downloads + source.slice(content.length));
     }
     for (const library of [AUDIO_HOST, RAW_HOST]) {
       if (source.startsWith(library)) return downloads + 'library/' + source.slice(library.length);
@@ -830,7 +864,7 @@ return {render};
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
       imgs.length ? `<button class="badge" data-act="text">配图 ${imgs.length}</button>` : '',
       it.p ? `<a class="badge" href="${esc(pdfUrl(a, it.p))}" target="_blank" rel="noopener">PDF</a>` : '',
-      ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
+      ...(it.attachments || []).filter(x => /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${esc(x.kind === 'video' ? '视频' : x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
     ].filter(Boolean).join('');
     const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${original.source ? `<p class="reading-source">${esc(original.source)}</p>` : ''}${renderReadingBlocks(original.blocks, original.text)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
     return `<div class="track${state.open ? ' open' : ''}" data-idx="${it.idx}">
@@ -1009,7 +1043,7 @@ return {render};
   function playTrack(a, idx, startAt) {
     const it = a.items[idx]; if (!it || !it.u) return;
     cur.a = a; cur.i = idx; cur.fallback = false;
-    audio.src = it.u;
+    audio.src = collectionMediaUrl(it.u);
     audio.playbackRate = speed;
     const pos = startAt != null ? startAt : (store.get('pos', {})[it.key] || 0);
     audio.addEventListener('loadedmetadata', function once() {
@@ -1050,6 +1084,16 @@ return {render};
   audio.addEventListener('error', () => {
     if (!cur.a) return;
     const it = cur.a.items[cur.i];
+    if (!cur.fallback && collectionPath(it.u) && audio.src !== it.u) {
+      cur.fallback = true;
+      const t = audio.currentTime;
+      audio.src = it.u;
+      audio.addEventListener('loadedmetadata', function resume() {
+        if (t > 0 && Number.isFinite(audio.duration)) audio.currentTime = Math.min(t, Math.max(0, audio.duration - 0.1));
+      }, {once: true});
+      audio.play().catch(() => {});
+      return;
+    }
     if (!cur.fallback && it.u.startsWith(AUDIO_HOST)) {
       cur.fallback = true; const t = audio.currentTime;
       audio.src = RAW_HOST + it.u.slice(AUDIO_HOST.length); audio.currentTime = t; audio.play().catch(() => { });
