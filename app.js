@@ -656,13 +656,13 @@
     if (!chapterExpansion.has(albumState.a.id)) chapterExpansion.set(albumState.a.id, new Map());
     chapterExpansion.get(albumState.a.id).set(el.dataset.chapterBranch, el.open);
   }, true);
-  function cloudMaterials(a, path = '', query = '') {
-    const rows = (a.materials || []).filter(x => /^https?:\/\//i.test(x.url || '') && (!path || x.chapter === path || (x.chapter || '').startsWith(path + CHAPTER_SEP)) && (!query || (x.name + ' ' + x.chapter).toLowerCase().includes(query.toLowerCase())));
+  function cloudMaterials(rows, heading) {
     if (!rows.length) return '';
-    return `<section class="pdf-panel"><h4>视频、文稿与配图</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" src="${esc(x.url)}"></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" src="${esc(x.url)}" alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(x.url)}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
+    return `<section class="pdf-panel"><h4>${esc(heading)}</h4>${rows.map(x => `<details style="margin:12px 0"><summary>${esc(x.name)} <small>${esc(x.chapter || '')}</small></summary>${x.kind === 'video' ? `<video controls preload="none" playsinline style="width:100%;max-height:65vh" src="${esc(x.url)}"></video>` : x.kind === 'image' ? `<button class="reading-image" data-image-src="${esc(x.url)}" data-image-caption="${esc(x.name)}"><img loading="lazy" style="max-width:100%;max-height:50vh" src="${esc(x.url)}" alt="${esc(x.name)}"></button>` : ''}<p><a href="${esc(x.url)}" target="_blank" rel="noopener">${x.kind === 'document' ? '查看／下载原稿' : '打开原文件'}</a></p></details>`).join('')}</section>`;
   }
   function renderAlbum(a, chIdx, focusIdx, keepScroll) {
     document.title = a.title + ' · 今當知';
+    const videoCount = (a.materials || []).filter(x => x.kind === 'video' && /^https?:\/\//i.test(x.url || '')).length;
     const ch = chIdx != null && chIdx !== '' && a.groups[+chIdx] ? +chIdx : -1;
     const multi = a.groups.length > 1 || a.groups.some(g => g.name.includes(CHAPTER_SEP));
     const pdfCount = a.pdfs.length + (a.pdf && !a.pdfs.some(p => p.n === a.pdf.n) ? 1 : 0);
@@ -681,19 +681,32 @@
           <aside class="chapter-side"><h4>篇 章 目 录</h4><div id="chSide">${chLinks}</div></aside>
           <div class="album-main">
             <div class="chapter-chips tree-mobile"><details><summary>篇章目录 · ${esc(ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : '全部篇章')}</summary><div id="chChips">${chLinks}</div></details></div>
+            ${videoCount ? `<div class="qa-tabs" id="album-media-view" role="group" aria-label="媒体类型">
+              <button type="button" data-album-view="audio" aria-pressed="true">音频</button>
+              <button type="button" data-album-view="video" aria-pressed="false">视频（${videoCount}）</button>
+            </div>` : ''}
             <div class="toolbar">
               <label class="filter">${ICON.search}<input id="filterInput" type="search" placeholder="在本部中查找讲次……"></label>
               <span class="count" id="trackCount"></span>
             </div>
-            <div class="track-list" id="trackList"></div>
-            <div class="load-more" id="loadMore"></div>
-            <div id="cloudMaterialList">${cloudMaterials(a)}</div>
+            <div id="audioTrackGroup">
+              <div class="track-list" id="trackList"></div>
+              <div class="load-more" id="loadMore"></div>
+            </div>
+            <div id="cloudMaterialList"></div>
             ${pdfCount ? `<div class="pdf-panel" id="pdfs"><h4>法本与讲义</h4><div class="pdf-list">${(a.pdf && !a.pdfs.some(p => p.n === a.pdf.n) ? [a.pdf] : []).concat(a.pdfs).map(p => `<a href="${esc(p.u)}" target="_blank" rel="noopener">${esc(p.n.replace(/\.pdf$/i, ''))}</a>`).join('')}</div></div>` : ''}
           </div>
         </div></div>
       </div>`;
       const pa = $('#playAll'); if (pa) pa.onclick = () => playTrack(a, a.playable[0].idx);
       const tp = $('#toPdfs'); if (tp) tp.onclick = e => { e.preventDefault(); $('#pdfs').scrollIntoView({ behavior: 'smooth' }); };
+      $$('#album-media-view button').forEach(button => button.onclick = () => {
+        const videos = button.dataset.albumView === 'video';
+        if (albumState.videos === videos) return;
+        albumState.videos = videos;
+        albumState.shown = PAGE;
+        drawTracks();
+      });
       $('#filterInput').addEventListener('input', debounce(() => { albumState.filter = $('#filterInput').value.trim(); albumState.shown = PAGE; drawTracks(); }, 200));
     } else {
       if ($('#chSide')) $('#chSide').innerHTML = chLinks;
@@ -701,7 +714,8 @@
       const top = $('.album-layout').getBoundingClientRect().top + window.scrollY - 70;
       if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
     }
-    albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE };
+    const videos = focusIdx == null && (sameView ? albumState.videos : videoCount > 0 && !a.items.length);
+    albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE, videos };
     $('#filterInput').value = albumState.filter;
     if (focusIdx != null) {
       const pos = currentList().findIndex(it => it.idx === +focusIdx);
@@ -720,9 +734,29 @@
     return items;
   }
   function drawTracks() {
-    const { a, filter } = albumState;
+    const { a, ch, filter, videos } = albumState;
+    const path = ch >= 0 ? a.groups[ch].name : '';
+    const query = filter.toLowerCase();
+    const materials = (a.materials || []).filter(x =>
+      /^https?:\/\//i.test(x.url || '') && (x.kind === 'video') === videos &&
+      (!path || x.chapter === path || (x.chapter || '').startsWith(path + CHAPTER_SEP)) &&
+      (!query || (x.name + ' ' + (x.chapter || '')).toLowerCase().includes(query))
+    );
+    $$('#album-media-view button').forEach(button => {
+      const active = (button.dataset.albumView === 'video') === videos;
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('on', active);
+    });
+    $('#filterInput').placeholder = videos ? '在本部中查找视频……' : '在本部中查找讲次……';
+    $('#audioTrackGroup').hidden = videos;
     const materialList = $('#cloudMaterialList');
-    if (materialList) materialList.innerHTML = cloudMaterials(a, albumState.ch >= 0 ? a.groups[albumState.ch].name : '', filter);
+    materialList.innerHTML = cloudMaterials(materials, videos ? '视频' : '文稿与配图');
+    if (videos) {
+      if (moreObs) moreObs.disconnect();
+      $('#trackCount').textContent = filter ? `找到 ${materials.length} 个视频` : `共 ${materials.length} 个视频`;
+      if (!materials.length) materialList.innerHTML = '<div class="empty">没有找到相关视频</div>';
+      return;
+    }
     const items = currentList();
     const show = items.slice(0, albumState.shown);
     $('#trackCount').textContent = filter ? `找到 ${items.length} 条` : `共 ${items.length} 条`;
