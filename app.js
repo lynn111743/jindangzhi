@@ -919,7 +919,7 @@
       usedPaths.add(name.toLowerCase());
       return name;
     }
-    function addAsset(source, folder, label, required = false) {
+    function addAsset(source, folder, label, required = false, bytes = 0) {
       if (!source || !/^(https?:\/\/|\/?media\/)/i.test(source)) return;
       let address, basename;
       try {
@@ -930,7 +930,7 @@
       addedUrls.add(address.href);
       const extension = basename.match(/\.[a-z0-9]{1,8}$/i)?.[0] || '';
       const base = (label || basename).replace(/\.[a-z0-9]{1,8}$/i, '');
-      entries.push({ name: uniquePath(folder, base, extension), url: address.href, required });
+      entries.push({ name: uniquePath(folder, base, extension), url: address.href, required, bytes: Number(bytes) || 0 });
     }
     function addReading(label, fallback, blocks, trackName) {
       const text = ((blocks || []).map(block => block.type === 'gallery'
@@ -950,26 +950,26 @@
       const trackName = item.n || '第 ' + (item.idx + 1) + ' 讲';
       if (item.u) {
         audioCount++;
-        addAsset(item.u, '音频', String(audioCount).padStart(3, '0') + ' ' + trackName, true);
+        addAsset(item.u, '音频', String(audioCount).padStart(3, '0') + ' ' + trackName, true, item.s);
       }
       const original = originalFor(album, item);
       addReading(originalLabel(album), original.text, original.blocks, trackName);
       addReading('讲记', item.t, item.tb, trackName);
       for (const file of original.files || []) addAsset(file.url, file.kind === 'image' ? '图片' : '文字', file.name);
-      for (const file of item.attachments || []) addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video');
+      for (const file of item.attachments || []) addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video', file.size);
       if (item.p) addAsset(pdfUrl(album, item.p), '文字', item.p);
       for (const picture of item.i || []) addAsset(imgUrl(album, picture), '图片', picture);
     }
     for (const file of album.materials || []) {
       if (group.wholeAlbum || (file.chapter || '') === group.name || (file.chapter || '').startsWith(group.name + CHAPTER_SEP)) {
-        addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video');
+        addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video', file.size);
       }
     }
     if (group.wholeAlbum) {
       for (const pdf of [album.pdf, ...album.pdfs]) if (pdf) addAsset(pdf.u, '文字', pdf.n);
     }
     const filename = chapterPackName([album.title, title].filter(Boolean).join(' · ')) + '.zip';
-    return { filename, entries, audioCount };
+    return { filename, entries };
   }
 
   function loadChapterPack() {
@@ -1134,10 +1134,62 @@
     return /^https?:\/\//i.test(source) ? source : '';
   }
 
+  const downloadSizes = new Map();
+  const downloadTextEncoder = new TextEncoder();
+
+  function formatDownloadSize(bytes) {
+    if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + ' GB';
+    if (bytes >= 1e6) return (bytes / 1e6).toFixed(1) + ' MB';
+    if (bytes >= 1e3) return (bytes / 1e3).toFixed(1) + ' KB';
+    return bytes + ' B';
+  }
+
+  async function estimateChapterDownload(entries, signal) {
+    let bytes = 22;
+    const unknown = [];
+    for (const entry of entries) {
+      bytes += 140 + 2 * downloadTextEncoder.encode(entry.name).length;
+      if (entry.text !== undefined) bytes += downloadTextEncoder.encode(entry.text).length;
+      else if (entry.bytes > 0) bytes += entry.bytes;
+      else if (downloadSizes.has(entry.url)) bytes += downloadSizes.get(entry.url);
+      else unknown.push(entry.url);
+    }
+
+    let cursor = 0, missing = 0;
+    async function readSizes() {
+      while (cursor < unknown.length && !signal.aborted) {
+        const url = unknown[cursor++];
+        const request = new AbortController();
+        const stop = () => request.abort();
+        signal.addEventListener('abort', stop, { once: true });
+        const timeout = setTimeout(stop, 3500);
+        try {
+          const response = await fetch(url, { method: 'HEAD', signal: request.signal, credentials: 'omit' });
+          const length = response.headers.get('Content-Length');
+          const size = Number(length);
+          if (response.ok && length !== null && Number.isSafeInteger(size) && size >= 0 &&
+              !/text\/html/i.test(response.headers.get('Content-Type') || '')) {
+            downloadSizes.set(url, size);
+            bytes += size;
+          } else {
+            missing++;
+          }
+        } catch {
+          missing++;
+        } finally {
+          clearTimeout(timeout);
+          signal.removeEventListener('abort', stop);
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(6, unknown.length) }, readSizes));
+    return { bytes, missing };
+  }
+
   function renderDownloads() {
     document.title = '下载 · ' + (D.site.title || '以法相見');
     const available = visibleAlbums.filter(album =>
-      album.items.length || album.materials.length || album.pdf || album.pdfs.length);
+      album.items.length || album.materials?.length || album.pdf || album.pdfs.length);
     const grouped = FOUR_CATS.map(category => {
       const entries = available.filter(album => album.cat === category);
       return `<section class="download-group" aria-label="${esc(category)}">
@@ -1147,7 +1199,6 @@
             <summary><span>${esc(album.title)}</span></summary>
             <div class="download-panel">
               <div class="download-chapter-controls"></div>
-              <div class="download-package" data-package-id="${esc(album.id)}" hidden></div>
             </div>
           </details>`).join('')}</div>` : '<p class="download-meta">暂无合集</p>'}
       </section>`;
@@ -1157,29 +1208,17 @@
       <div class="section"><div class="wrap download-catalog">${grouped}</div></div>
     </div>`;
 
+    const packages = fetch(COLLECTION_R2 + '/media/packages/catalog.json', { cache: 'no-cache' })
+      .then(response => response.ok ? response.json() : null)
+      .catch(() => null);
     for (const panel of $$('.download-album', app)) {
       panel.addEventListener('toggle', () => {
-        if (panel.open) prepareDownloadPanel(panel, albumById[panel.dataset.album]);
+        if (panel.open) prepareDownloadPanel(panel, albumById[panel.dataset.album], packages);
       });
     }
-
-    const rows = $$('.download-package', app);
-    fetch(COLLECTION_R2 + '/media/packages/catalog.json', { cache: 'no-cache' })
-      .then(response => response.ok ? response.json() : null)
-      .then(catalog => {
-        if (!catalog) return;
-        for (const row of rows) {
-          const entry = Object.hasOwn(catalog, row.dataset.packageId) ? catalog[row.dataset.packageId] : null;
-          const url = typeof entry?.url === 'string' && entry.url.startsWith('/media/packages/') ? entry.url : '';
-          if (!url || !(entry.size > 0)) continue;
-          const size = entry.size >= 1e9 ? (entry.size / 1e9).toFixed(1) + ' GB' : (entry.size / 1e6).toFixed(1) + ' MB';
-          row.innerHTML = `<a class="badge" href="${esc(COLLECTION_R2 + url)}" download>${entry.includesMaterials ? '整包下载' : '音视频包'}</a><span class="download-meta">${size}</span>`;
-          row.hidden = false;
-        }
-      }).catch(() => {});
   }
 
-  function prepareDownloadPanel(panel, album) {
+  function prepareDownloadPanel(panel, album, packages) {
     const controls = $('.download-chapter-controls', panel);
     if (controls.childElementCount) return;
     const materialPaths = (album.materials || []).map(file => file.chapter);
@@ -1194,41 +1233,79 @@
       groups.push(byName.get('') || { name: '', allItems: [] });
     }
 
+    const action = document.createElement('div');
+    action.className = 'download-action';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-primary';
-    let selection;
-    function selectGroup(group) {
-      const action = group.wholeAlbum ? '下载本合集' : group.name.includes(CHAPTER_SEP) ? '下载本节' : '下载本篇';
-      selection = chapterDownloadSelection(group, album);
-      button.textContent = action + (selection.audioCount ? '（' + selection.audioCount + ' 讲）' : '');
-      button.disabled = !selection.entries.length;
+    button.textContent = '下载';
+    const size = document.createElement('span');
+    size.className = 'download-size';
+    size.setAttribute('role', 'status');
+    action.append(button, size);
+
+    let selection, wholePackage, request;
+    function choose(group, prebuilt) {
+      request?.abort();
+      selection = group ? chapterDownloadSelection(group, album) : null;
+      wholePackage = prebuilt;
+      button.disabled = !selection?.entries.length && !prebuilt;
+      if (prebuilt) {
+        size.textContent = formatDownloadSize(prebuilt.size);
+      } else if (selection?.entries.length) {
+        request = new AbortController();
+        const { signal } = request;
+        size.textContent = '正在估算…';
+        estimateChapterDownload(selection.entries, signal).then(result => {
+          if (signal.aborted) return;
+          size.textContent = result.missing
+            ? (result.bytes >= 1000 ? '约 ' + formatDownloadSize(result.bytes) + ' 起' : '大小待确认')
+            : '约 ' + formatDownloadSize(result.bytes);
+        }).catch(() => {
+          if (!signal.aborted) size.textContent = '大小待确认';
+        });
+      } else {
+        size.textContent = '';
+      }
     }
     if (groups.length > 1) {
       const label = document.createElement('label');
-      label.textContent = '选择篇章或小节';
+      label.textContent = '选择篇章';
       const select = document.createElement('select');
       select.add(new Option('请选择', ''));
       groups.forEach((group, index) => select.add(new Option(
         group.name ? group.name.split(CHAPTER_SEP).join(' › ') : '未分篇章', String(index)
       )));
-      select.onchange = () => {
-        if (select.value === '') {
-          selection = null;
-          button.textContent = '打包下载';
-          button.disabled = true;
-        } else {
-          selectGroup(groups[Number(select.value)]);
+      let savedPackage;
+      packages.then(catalog => {
+        const entry = catalog && Object.hasOwn(catalog, album.id) ? catalog[album.id] : null;
+        if (typeof entry?.url === 'string' && entry.url.startsWith('/media/packages/') && entry.size > 0) {
+          savedPackage = entry;
+          select.add(new Option(entry.includesMaterials ? '整个合集' : '整个合集（音视频）', 'whole'), 1);
         }
-      };
+      });
+      select.onchange = () => choose(
+        select.value === '' || select.value === 'whole' ? null : groups[Number(select.value)],
+        select.value === 'whole' ? savedPackage : null
+      );
       select.onchange();
       label.append(select);
       controls.append(label);
     } else {
-      selectGroup(groups[0]);
+      choose(groups[0], null);
     }
-    controls.append(button);
+    controls.append(action);
     button.onclick = async () => {
+      if (wholePackage) {
+        const link = document.createElement('a');
+        link.href = COLLECTION_R2 + wholePackage.url;
+        link.download = '';
+        link.hidden = true;
+        controls.append(link);
+        link.click();
+        link.remove();
+        return;
+      }
       if (chapterPackBusy || !selection?.entries.length) return;
       const pack = selection;
       chapterPackBusy = true;
@@ -1240,11 +1317,10 @@
         toast(error.message || '打包失败，请稍后再试。');
       } finally {
         chapterPackBusy = false;
-        button.disabled = !selection?.entries.length;
+        button.disabled = !selection?.entries.length && !wholePackage;
       }
     };
   }
-
 
   function trackHTML(a, it, no, q) {
     const label = originalLabel(a);

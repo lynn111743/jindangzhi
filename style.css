@@ -1301,12 +1301,7 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .download-group h2 { margin: 0 0 10px; font: 600 24px/1.35 var(--kai); color: var(--cinnabar); }
 .download-row .track-main { cursor: default; }
 .download-row a.track-name:hover { color: var(--cinnabar); }
-.download-package { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: 13px; }
-.download-package .badge { white-space: nowrap; }
 .download-meta { color: var(--ink-3); }
-@media (max-width: 540px) {
-  .download-package { flex-direction: column; align-items: flex-end; }
-}
 
 
 .chapter-download-dialog [hidden] { display: none; }
@@ -1339,9 +1334,10 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 }
 .download-chapter-controls .btn { min-height: 44px; flex: none; }
 .download-chapter-controls .btn:disabled { opacity: .5; cursor: default; transform: none; }
-.download-panel .download-package { justify-content: flex-start; flex-direction: row; margin-top: 10px; }
-.download-panel .download-package[hidden] { display: none; }
 @media (max-width: 540px) {
   .download-chapter-controls { flex-wrap: wrap; }
   .download-chapter-controls label { flex-basis: 100%; }
 }
+
+.download-action { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.download-size { color: var(--ink-3); font-size: 14px; white-space: nowrap; }
