@@ -23,12 +23,7 @@
     candidates(original) {
       let u;
       try { u = new URL(original); } catch (_) { return [original]; }
-      if (this.r2) return this.hosts.map(host => host + u.pathname + u.search);
-      if (![...this.hosts, 'https://archive.org'].includes(u.origin) || !u.pathname.startsWith('/download/')) return [original];
-      const urls = this.hosts.map(h => h + u.pathname + u.search);
-      if (!urls.includes(original) && u.origin !== 'https://archive.org') urls.unshift(original);
-      urls.push('https://archive.org' + u.pathname + u.search);
-      return [...new Set(urls)];
+      return this.r2 ? this.hosts.map(host => host + u.pathname + u.search) : [original];
     }
     order(original) {
       const urls = this.candidates(original);
@@ -41,7 +36,7 @@
     cancel() { this.controllers.forEach(c => c.abort()); this.controllers = []; }
     async rank(original) {
       this.cancel();
-      const urls = this.candidates(original).filter(u => new URL(u).origin !== 'https://archive.org');
+      const urls = this.candidates(original);
       if (urls.length < 2) return this.order(original);
       const recent = urls.every(u => {
         const s = this.scores[new URL(u).origin];
@@ -92,8 +87,6 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const app = $('#app');
-  const AUDIO_HOST = 'https://archive.org/download/';
-  const RAW_HOST = 'https://archive.org/download/';
   const COLLECTION_R2 = 'https://erbulvshi.com';
   const R2_MIRRORS = [
     COLLECTION_R2
@@ -361,11 +354,12 @@
     up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
     headphone: '<svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/></svg>'
   };
-  const imgUrl = (a, name) => AUDIO_HOST + enc(a.id) + '/' + enc(name);
-  const pdfUrl = (a, name) => {
-    const hit = (a.pdfs || []).concat(a.pdf ? [a.pdf] : []).find(p => p.n === name);
-    return hit ? hit.u : AUDIO_HOST + enc(a.id) + '/' + enc(name);
-  };
+  const directMedia = source => /^(?:https?:\/\/|\/?media\/)/i.test(source || '') ? source : '';
+  const imgUrl = (a, name) => directMedia(name) || (a.materials || [])
+    .find(file => file.kind === 'image' && file.name === name)?.url || '';
+  const pdfUrl = (a, name) => directMedia(name) || (a.pdfs || []).concat(a.pdf ? [a.pdf] : [])
+    .find(file => file.n === name)?.u || (a.materials || []).find(file => file.name === name)?.url || '';
+
 
   /* ---------- 导航 ---------- */
   function catHref(c) { return c === QA_CAT ? '#/qa' : '#/c/' + enc(c); }
@@ -1128,10 +1122,7 @@
     if (source.startsWith(content + 'qa/') || source.startsWith(content + 'topic/') || source.startsWith(content + 'albums/')) {
       return collectionMediaUrl(downloads + source.slice(content.length));
     }
-    for (const library of [AUDIO_HOST, RAW_HOST]) {
-      if (source.startsWith(library)) return downloads + 'library/' + source.slice(library.length);
-    }
-    return /^https?:\/\//i.test(source) ? source : '';
+      return /^https?:\/\//i.test(source) ? source : '';
   }
 
   const downloadSizes = new Map();
@@ -1329,7 +1320,8 @@
 
   function trackHTML(a, it, no, q) {
     const label = originalLabel(a);
-    const original = originalFor(a, it), hasOriginal = hasOriginalReading(original), hasText = !!((it.t || '').trim() || (it.tb || []).length), imgs = it.i || [];
+    const original = originalFor(a, it), hasOriginal = hasOriginalReading(original), hasText = !!((it.t || '').trim() || (it.tb || []).length), imgs = (it.i || []).map(name => ({name, src: imgUrl(a, name)})).filter(image => image.src);
+    const pairedPdf = it.p ? pdfUrl(a, it.p) : '';
     const state = readingStates.get(it.key) || { open: false, type: hasOriginal ? 'original' : hasText ? 'transcript' : 'images' };
     const panelId = a.id + '-reading-' + it.idx;
     const downloadUrl = audioDownloadUrl(it.u);
@@ -1338,12 +1330,12 @@
       `<button class="badge reading-tab" data-act="read-original" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'original'}" aria-pressed="${state.open && state.type === 'original'}"${hasOriginal ? '' : ` disabled title="${label}待补"`}>${label}</button>`,
       `<button class="badge reading-tab" data-act="read-transcript" aria-controls="${esc(panelId)}" aria-expanded="${state.open && state.type === 'transcript'}" aria-pressed="${state.open && state.type === 'transcript'}"${hasText ? '' : ' disabled title="讲记待补"'}>讲记</button>`,
       imgs.length ? `<button class="badge" data-act="text">配图 ${imgs.length}</button>` : '',
-      it.p ? `<a class="badge" href="${esc(pdfUrl(a, it.p))}" target="_blank" rel="noopener">PDF</a>` : '',
+      pairedPdf ? `<a class="badge" href="${esc(pairedPdf)}" target="_blank" rel="noopener">PDF</a>` : '',
       ...(it.attachments || []).filter(x => x.kind !== 'video' && /^https?:\/\//i.test(x.url || '')).map(x => `<a class="badge" href="${esc(collectionMediaUrl(x.url))}" target="_blank" rel="noopener">${esc(x.kind === 'image' ? '配图' : '文稿')}: ${esc(x.name)}</a>`)
     ].filter(Boolean).join('');
     const trackVideos = (it.attachments || []).filter(x => x.kind === 'video' && /^https?:\/\//i.test(x.url || ''));
     const videoBody = trackVideos.map(x => `<div class="track-video"><video controls preload="none" playsinline style="width:100%;max-height:65vh;background:#000;border-radius:8px" ${collectionMediaSource(x.url)} poster="${esc(x.poster || '')}"></video></div>`).join('');
-    const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${renderOriginal(original)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(n => `<figure><img loading="lazy" src="${esc(imgUrl(a, n))}" data-raw="${esc(RAW_HOST + enc(a.id) + '/' + enc(n))}" alt="${esc(n)}" onerror="if(this.dataset.raw){this.src=this.dataset.raw;this.dataset.raw=''}"></figure>`).join('')}</div></section>` : '';
+    const body = (imgs.length || hasText || hasOriginal) ? `<section class="track-text reading-panel" id="${esc(panelId)}" aria-label="本讲${label}与讲记"><div class="reading-tools"><span data-reading-label>${state.type === 'original' ? label : state.type === 'transcript' ? '讲记' : '配图'}</span><div><button class="badge" data-act="read-focus">专注阅读</button><button class="badge" data-act="read-close">收起</button></div></div><div data-reading-pane="original"${state.type === 'original' ? '' : ' hidden'}>${renderOriginal(original)}</div><div data-reading-pane="transcript"${state.type === 'transcript' ? '' : ' hidden'}>${it.ts ? `<p class="reading-source">${it.ts === 'reviewed' ? '已校对' : '待校对'}</p>` : ''}${renderReadingBlocks(it.tb, it.t || '')}</div><div data-reading-pane="images"${state.type === 'images' ? '' : ' hidden'}>${imgs.map(image => `<figure><img loading="lazy" src="${esc(collectionMediaUrl(image.src))}" alt="${esc(image.name)}"></figure>`).join('')}</div></section>` : '';
     return `<div class="track${state.open ? ' open' : ''}" data-idx="${it.idx}">
       <div class="track-row">
         <span class="track-no">${no}</span>
@@ -1522,7 +1514,7 @@
   /* ---------- 播放器 ---------- */
   const audio = $('#audio');
   const cur = { a: null, i: -1 };
-  const routes = new window.JDZAudioRouter(["https://archive.org"]);
+  const routes = new window.JDZAudioRouter([]);
   const r2Hosts = [location.origin, COLLECTION_R2, ...R2_MIRRORS]
     .filter((host, index, hosts) => R2_MIRRORS.includes(host) && hosts.indexOf(host) === index);
   const r2Routes = new window.JDZAudioRouter(r2Hosts, {r2: true});
