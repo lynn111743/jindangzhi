@@ -172,10 +172,9 @@
       return key && !noteText.includes(key) ? [block] : [];
     });
     const paired = it.p && pdfUrl(a, it.p);
-    const hasOriginalText = !!(original.text.trim() || original.blocks.some(block => block.text?.trim()));
     const files = [...original.files,
       ...((it.attachments || []).filter(file => file.kind !== 'image' && file.kind !== 'video')),
-      ...(paired && !hasOriginalText ? [{url: paired, name: it.p}] : [])];
+      ...(paired ? [{url: paired, name: it.p}] : [])];
     const fileMap = new Map();
     for (const file of files) {
       if (!file.url || !/^(https?:\/\/|\/?media\/)/i.test(file.url)) continue;
@@ -191,12 +190,11 @@
     const fileHtml = reading.files.map(file => {
       const name = esc(file.name || '文稿');
       if (!/\.pdf(?:[?#]|$)/i.test(file.url)) return '<p><a class="badge" ' + attrs(file) + '>' + name + '</a></p>';
-      return '<details class="reading-document"><summary>' + name + '</summary><p><a ' + attrs(file) +
+      return '<details class="reading-document"><summary>PDF · ' + name + '</summary><p><a ' + attrs(file) +
         '>打开 PDF</a></p><iframe loading="lazy" src="' + esc(file.url) + '" title="' + name + '"></iframe></details>';
     }).join('');
-    const status = it.ts ? '<p class="reading-source">' + (it.ts === 'reviewed' ? '已校对' : '待校对') + '</p>' : '';
     const source = reading.source ? '<p class="reading-source">' + esc(reading.source) + '</p>' : '';
-    return status + source + renderReadingBlocks(reading.blocks, '') + fileHtml;
+    return source + renderReadingBlocks(reading.blocks, '') + fileHtml;
   }
 
   function readingLabel(type) {
@@ -211,21 +209,28 @@
       ...(item.attachments || []).flatMap(file => [file.url, file.name])
     ]).filter(Boolean));
     const audio = a.items.filter(item => item.u);
+    const documentTitle = value => (value || '').normalize('NFKC').replace(/\.pdf$/i, '')
+      .replace(/^T\d{4}\s*/i, '').replace(/【[^】]*】|\(全\)/g, '').replace(/\s+/g, '');
+    const albumTitle = documentTitle(a.title);
     for (const pdf of pdfs) {
       if (seen.has(pdf.u) || seen.has(pdf.n)) continue;
       seen.add(pdf.u);
       if (pdf.n) seen.add(pdf.n);
-      const reference = (pdf.n || '').match(/^T\d{4}(?!\d)/i)?.[0];
-      if (reference && audio.length && audio.every(item => {
-        const source = originalFor(a, item);
-        return (source.text.trim() || source.blocks.some(block => block.text?.trim())) && source.source?.includes(reference);
-      })) continue;
+      const file = {url: pdf.u, name: pdf.n || '文稿.pdf', kind: 'pdf'};
       const name = (pdf.n || '文稿').replace(/\.pdf$/i, '');
-      a.items.push({n: name, u: '', c: '讲记资料', t: '', i: [], p: '',
-        sourceFiles: [{url: pdf.u, name: pdf.n || '文稿.pdf', kind: 'pdf'}]});
+      const title = documentTitle(pdf.n);
+      const reference = (pdf.n || '').match(/^T\d{4}(?!\d)/i)?.[0];
+      const exact = title && a.items.find(item => documentTitle(item.n) === title);
+      const cited = reference && audio.find(item => originalFor(a, item).source?.includes(reference));
+      const volume = title && title === albumTitle && audio[0];
+      const target = exact || cited || volume;
+      if (target) {
+        target.sourceFiles = [...(target.sourceFiles || []), file];
+      } else {
+        a.items.push({n: name, u: '', c: '讲记资料', t: '', i: [], p: '', sourceFiles: [file]});
+      }
     }
   }
-
 
   /* ---------- 首页卷首法语（可在此自由增删或修改） ---------- */
   const HERO_VERSES = Array.isArray(D.site.verses) ? D.site.verses : window.JDZ_DEFAULT_VERSES;
