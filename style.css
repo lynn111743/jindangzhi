@@ -1425,3 +1425,7 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .clip-catalog-pager button:disabled { opacity: .48; cursor: default; }
 #loadMore .clip-catalog-pager { justify-content: center; }
 #loadMore .clip-catalog-pager > * { flex: 0 0 auto; }
+
+.reading-document { margin: 1em auto; padding: .6em .9em; border: 1px solid var(--line); }
+.reading-document summary { cursor: pointer; color: var(--indigo-2); overflow-wrap: anywhere; }
+.reading-document iframe { display: block; width: 100%; min-height: 55vh; margin-top: .7em; border: 0; }
