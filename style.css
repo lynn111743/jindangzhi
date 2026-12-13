@@ -1308,3 +1308,13 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
   .download-package { flex-direction: column; align-items: flex-end; }
 }
 
+
+.chapter-download-tools { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.chapter-download-tools[hidden], .chapter-download-dialog [hidden] { display: none; }
+.chapter-download-dialog { width: min(470px, calc(100% - 28px)); border: 1px solid var(--line);
+  color: var(--ink); background: var(--paper); padding: 21px; }
+.chapter-download-dialog::backdrop { background: rgba(25,22,17,.48); }
+.chapter-download-dialog h2 { font: 600 20px/1.45 var(--kai); overflow-wrap: anywhere; }
+.chapter-download-dialog p { margin: 10px 0; overflow-wrap: anywhere; }
+.chapter-download-dialog progress { display: block; width: 100%; accent-color: var(--cinnabar); }
+.chapter-download-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 15px; }

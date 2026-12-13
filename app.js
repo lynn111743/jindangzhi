@@ -856,6 +856,7 @@
               <label class="filter">${ICON.search}<input id="filterInput" type="search" placeholder="在本部中查找讲次……"></label>
               <span class="count" id="trackCount"></span>
             </div>
+            <div class="chapter-download-tools" id="chapterDownload" hidden></div>
             <div id="audioTrackGroup">
               <div class="track-list" id="trackList"></div>
               <div class="load-more" id="loadMore"></div>
@@ -887,6 +888,7 @@
     const videos = focusIdx == null && (sameView ? albumState.videos : videoCount > 0 && !a.items.length);
     albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE, videos, availableVideos };
     $('#filterInput').value = albumState.filter;
+    renderChapterDownload();
     if (focusIdx != null) {
       const pos = currentList().findIndex(it => it.idx === +focusIdx);
       if (pos >= 0) albumState.shown = Math.max(PAGE, pos + 10);
@@ -898,6 +900,136 @@
       if (el) { focusTrackElement(el); }
     }
   }
+  const CHAPTER_DOWNLOAD_VERSION = '20261213-chapter1';
+  let chapterPackAssets;
+  let chapterPackBusy = false;
+
+  function chapterPackName(s) {
+    return String(s || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').trim().replace(/[. ]+$/g, '').slice(0, 100) || '文件';
+  }
+
+  function chapterDownloadSelection(group, album) {
+    let audioCount = 0;
+    const entries = [], usedPaths = new Set(), addedUrls = new Set(), sharedText = new Set();
+    const readingOrigin = COLLECTION_R2 + '/';
+    const title = group.name.replaceAll(CHAPTER_SEP, ' · ');
+    function uniquePath(folder, title, extension) {
+      let name = folder + '/' + chapterPackName(title) + extension;
+      for (let copy = 2; usedPaths.has(name.toLowerCase()); copy++) {
+        name = folder + '/' + chapterPackName(title) + ' (' + copy + ')' + extension;
+      }
+      usedPaths.add(name.toLowerCase());
+      return name;
+    }
+    function addAsset(source, folder, label, required = false) {
+      if (!source || !/^(https?:\/\/|\/?media\/)/i.test(source)) return;
+      let address, basename;
+      try {
+        address = new URL(collectionMediaUrl(source), readingOrigin);
+        basename = decodeURIComponent(address.pathname.split('/').pop());
+      } catch { return; }
+      if (addedUrls.has(address.href)) return;
+      addedUrls.add(address.href);
+      const extension = basename.match(/\.[a-z0-9]{1,8}$/i)?.[0] || '';
+      const base = (label || basename).replace(/\.[a-z0-9]{1,8}$/i, '');
+      entries.push({ name: uniquePath(folder, base, extension), url: address.href, required });
+    }
+    function addReading(label, fallback, blocks, trackName) {
+      const text = ((blocks || []).map(block => block.type === 'gallery'
+        ? [block.caption, ...(block.images || []).map(image => image.caption)].filter(Boolean).join('\n')
+        : block.text).filter(Boolean).join('\n\n') || fallback || '').trim();
+      if (text && !sharedText.has(label + '\n' + text)) {
+        sharedText.add(label + '\n' + text);
+        entries.push({ name: uniquePath('文字', trackName + ' · ' + label, '.txt'), text });
+      }
+      for (const block of blocks || []) {
+        if (block.type === 'gallery') for (const image of block.images || []) {
+          addAsset(readingImageSource(image.src), '图片', image.caption || image.name);
+        }
+      }
+    }
+    for (const item of group.allItems) {
+      const trackName = item.n || '第 ' + (item.idx + 1) + ' 讲';
+      if (item.u) {
+        audioCount++;
+        addAsset(item.u, '音频', String(audioCount).padStart(3, '0') + ' ' + trackName, true);
+      }
+      const original = originalFor(album, item);
+      addReading(originalLabel(album), original.text, original.blocks, trackName);
+      addReading('讲记', item.t, item.tb, trackName);
+      for (const file of original.files || []) addAsset(file.url, file.kind === 'image' ? '图片' : '文字', file.name);
+      for (const file of item.attachments || []) addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video');
+      if (item.p) addAsset(pdfUrl(album, item.p), '文字', item.p);
+      for (const picture of item.i || []) addAsset(imgUrl(album, picture), '图片', picture);
+    }
+    for (const file of album.materials || []) {
+      if (file.chapter === group.name || (file.chapter || '').startsWith(group.name + CHAPTER_SEP)) {
+        addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video');
+      }
+    }
+    return { title, filename: chapterPackName(album.title + ' · ' + title) + '.zip', entries, audioCount };
+  }
+
+  function loadChapterPack() {
+    const loadScript = name => new Promise((resolve, reject) => {
+      const tag = document.createElement('script');
+      tag.src = 'assets/' + name + '?v=' + CHAPTER_DOWNLOAD_VERSION;
+      tag.onload = resolve;
+      tag.onerror = () => { tag.remove(); reject(new Error('下载组件加载失败，请稍后重试。')); };
+      document.head.append(tag);
+    });
+    if (!chapterPackAssets) {
+      chapterPackAssets = loadScript('zip-core-2.25.1.min.js')
+        .then(() => loadScript('chapter-pack.js'))
+        .catch(error => { chapterPackAssets = null; throw error; });
+    }
+    return chapterPackAssets;
+  }
+
+  function renderChapterDownload() {
+    const slot = $('#chapterDownload');
+    const { a, ch } = albumState;
+    const group = a.groups[ch];
+    slot.replaceChildren();
+    slot.hidden = true;
+    if (!group?.name) return;
+    const selection = chapterDownloadSelection(group, a);
+    if (!selection.entries.length) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-ghost';
+    button.textContent = (group.name.includes(CHAPTER_SEP) ? '下载本节' : '下载本篇') +
+      (selection.audioCount ? '（' + selection.audioCount + ' 讲）' : '');
+    slot.append(button);
+    slot.hidden = false;
+    button.onclick = async () => {
+      if (chapterPackBusy) return;
+      chapterPackBusy = true;
+      button.disabled = true;
+      try {
+        let target = null;
+        if (typeof window.showSaveFilePicker === 'function') {
+          try {
+            target = await window.showSaveFilePicker({ suggestedName: selection.filename,
+              types: [{ description: 'ZIP 压缩包', accept: { 'application/zip': ['.zip'] } }] });
+          } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (error.name !== 'SecurityError' && error.name !== 'NotAllowedError') throw error;
+          }
+        }
+        await loadChapterPack();
+        await window.JDZChapterPack.start(selection.filename, selection.entries, target);
+      } catch (error) {
+        toast(error.message || '打包失败，请稍后再试。');
+      } finally {
+        chapterPackBusy = false;
+        button.disabled = false;
+      }
+    };
+  }
+
+
   function focusTrackElement(el) {
     $$('#trackList .track.focus-hit').forEach(x => x.classList.remove('focus-hit'));
     el.classList.add('focus-hit');
