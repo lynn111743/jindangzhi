@@ -966,7 +966,7 @@
       }
     }
     if (group.wholeAlbum) {
-      for (const pdf of [album.pdf, ...album.pdfs]) if (pdf) addAsset(pdf.u, '文字', pdf.n);
+      for (const pdf of [...album.pdfs, album.pdf]) if (pdf) addAsset(pdf.u, '文字', pdf.n, false, pdf.s || pdf.size);
     }
     const filename = chapterPackName([album.title, title].filter(Boolean).join(' · ')) + '.zip';
     return { filename, entries };
@@ -1292,7 +1292,7 @@
       label.append(select);
       controls.append(label);
     } else {
-      choose(groups[0], null);
+      choose({ ...groups[0], wholeAlbum: true }, null);
     }
     controls.append(action);
     button.onclick = async () => {
