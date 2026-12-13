@@ -439,7 +439,7 @@
     let navKey = '#/';
     isHomePage = false;
     if (parts[0] === 'c' && parts[1]) { renderCategory(parts[1]); navKey = catHref(parts[1]); }
-    else if (parts[0] === 'a' && albumById[parts[1]]) { const a = albumById[parts[1]]; renderAlbum(a, parts[2], q.t, sameAlbum); navKey = catHref(a.cat); }
+    else if (parts[0] === 'a' && albumById[parts[1]]) { const a = albumById[parts[1]]; renderAlbum(a, parts[2], q.t, sameAlbum, q.p); navKey = catHref(a.cat); }
     else if (parts[0] === 'qa') {
       if (qaCollection) renderAlbum(qaCollection);
       else renderQA(parts[1], q.id);
@@ -766,6 +766,35 @@
   let albumState = null;
   const chapterExpansion = new Map();
   const readingStates = new Map();
+  const usesClipPages = a => a.id === 'jindangzhi_jinghuajianji_yuanban_2026';
+  const CLIPS_PER_PAGE = 50;
+  function clipPageHref(a, page) {
+    return '#/a/' + enc(a.id).replace('jindangzhi_', 'yifaxiangjian_') + ('?p=' + page);
+  }
+  function clipCatalog(a, page) {
+    const total = a.ordered.length;
+    const pages = Math.ceil(total / CLIPS_PER_PAGE);
+    const start = (page - 1) * CLIPS_PER_PAGE + 1;
+    const end = Math.min(total, page * CLIPS_PER_PAGE);
+    const options = Array.from({ length: pages }, (_, i) => {
+      const first = i * CLIPS_PER_PAGE + 1, last = Math.min(total, first + CLIPS_PER_PAGE - 1);
+      return '<option value="' + (i + 1) + '"' + (page === i + 1 ? ' selected' : '') + '>第 ' + first + '–' + last + ' 条</option>';
+    }).join('');
+    return '<nav class="clip-catalog" aria-label="讲次导航">' +
+      '<div class="clip-catalog-count"><span>全部讲次</span><small>' + total + ' 条</small></div>' +
+      '<label class="clip-catalog-select"><span>跳至讲次</span><select data-clip-page>' + options + '</select></label>' +
+      '<div class="clip-catalog-pager">' +
+      (page > 1 ? '<a class="badge" href="' + clipPageHref(a, page - 1) + '">上一组</a>' : '<button class="badge" disabled>上一组</button>') +
+      (page < pages ? '<a class="badge" href="' + clipPageHref(a, page + 1) + '">下一组</a>' : '<button class="badge" disabled>下一组</button>') +
+      '</div></nav>';
+  }
+  app.addEventListener('change', e => {
+    if (e.target.matches('[data-clip-page]') && albumState) {
+      location.hash = clipPageHref(albumState.a, Number(e.target.value));
+    }
+  });
+
+
   function chapterLinks(a, selected, focusIdx) {
     const selectedName = a.groups[selected] && a.groups[selected].name;
     const opened = chapterExpansion.get(a.id) || new Map();
@@ -843,12 +872,17 @@
     }).join('');
     return `${tight}<section class="pdf-panel"><h4>${esc(heading)}</h4>${body}</section>`;
   }
-    function renderAlbum(a, chIdx, focusIdx, keepScroll) {
+    function renderAlbum(a, chIdx, focusIdx, keepScroll, pageNumber) {
     document.title = '毗尼学处 · ' + (D.site.title || '以法相見');
     const availableVideos = albumVideos(a);
     const videoCount = availableVideos.length;
     const ch = chIdx != null && chIdx !== '' && a.groups[+chIdx] ? +chIdx : -1;
-    const multi = a.groups.length > 1 || a.groups.some(g => g.name.includes(CHAPTER_SEP));
+    const clipView = usesClipPages(a) && ch < 0;
+    const clipPos = focusIdx == null ? -1 : a.ordered.findIndex(it => it.idx === +focusIdx);
+    const clipPages = Math.ceil(a.ordered.length / CLIPS_PER_PAGE);
+    const clipPage = clipPos >= 0 ? Math.floor(clipPos / CLIPS_PER_PAGE) + 1 :
+      Math.max(1, Math.min(clipPages, Number.isInteger(+pageNumber) ? +pageNumber : 1));
+    const multi = !usesClipPages(a) && (a.groups.length > 1 || a.groups.some(g => g.name.includes(CHAPTER_SEP)));
     const pdfCount = a.pdfs.length + (a.pdf && !a.pdfs.some(p => p.n === a.pdf.n) ? 1 : 0);
     const actions = [
       a.playable.length ? `<button class="btn btn-primary" id="playAll">${ICON.play} 从头播放</button>` : '',
@@ -856,15 +890,20 @@
       pdfCount > 1 ? `<a class="btn btn-ghost" href="#pdfs" id="toPdfs">讲义 PDF（${pdfCount}）</a>` : ''
     ].join('');
     const desc = `<span>${esc(a.cat)}</span><span><b>${a.playable.length}</b> 讲</span>${multi ? `<span><b>${a.groups.length}</b> 篇</span>` : ''}${a.items.some(i => i.t || (i.tb || []).length || hasOriginalReading(originalFor(a, i))) ? `<span>含文字 <b>${a.items.filter(i => i.t || (i.tb || []).length || hasOriginalReading(originalFor(a, i))).length}</b> 篇</span>` : ''}`;
-    const chLinks = chapterLinks(a, ch, focusIdx);
+    const chLinks = clipView ? clipCatalog(a, clipPage) : chapterLinks(a, ch, focusIdx);
+    const catalogName = clipView ? '讲次目录' : '篇章目录';
+    const chapterName = clipView ? '第 ' + ((clipPage - 1) * CLIPS_PER_PAGE + 1) + '–' +
+      Math.min(a.ordered.length, clipPage * CLIPS_PER_PAGE) + ' 条' :
+      ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title :
+      a.groups.length === 1 && a.groups[0].name ? a.groups[0].name.split(CHAPTER_SEP).pop() : '全部篇章';
     const sameView = keepScroll && albumState && albumState.a === a && $('.album-layout');
     if (!sameView) {
       app.innerHTML = `<div class="page-enter">
         ${pageHead([['#/', '首页'], [catHref(a.cat), a.cat]], a.title, desc, actions)}
         <div class="wrap"><div class="album-layout">
-          <aside class="chapter-side"><h4>篇 章 目 录</h4><div id="chSide">${chLinks}</div></aside>
+          <aside class="chapter-side"><h4>${catalogName}</h4><div id="chSide">${chLinks}</div></aside>
           <div class="album-main">
-            <div class="chapter-chips tree-mobile"><details><summary>篇章目录 · ${esc(ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : (a.groups.length === 1 && a.groups[0].name ? a.groups[0].name.split(CHAPTER_SEP).pop() : '全部篇章'))}</summary><div id="chChips">${chLinks}</div></details></div>
+            <div class="chapter-chips tree-mobile"><details><summary>${catalogName} · ${esc(chapterName)}</summary><div id="chChips">${chLinks}</div></details></div>
             ${videoCount ? `<div class="qa-tabs" id="album-media-view" role="group" aria-label="媒体类型">
               <button type="button" data-album-view="audio" aria-pressed="true">音频</button>
               <button type="button" data-album-view="video" aria-pressed="false">视频（${videoCount}）</button>
@@ -895,14 +934,14 @@
     } else {
       if ($('#chSide')) $('#chSide').innerHTML = chLinks;
       const mob = $('.tree-mobile > details'); if (mob) mob.open = false;
-      if ($('#chChips')) { $('#chChips').innerHTML = chLinks; $('.tree-mobile > details > summary').textContent = '篇章目录 · ' + (ch >= 0 ? a.groups[ch].name.split(CHAPTER_SEP).pop() || a.title : (a.groups.length === 1 && a.groups[0].name ? a.groups[0].name.split(CHAPTER_SEP).pop() : '全部篇章')); }
+      if ($('#chChips')) { $('#chChips').innerHTML = chLinks; $('.tree-mobile > details > summary').textContent = catalogName + ' · ' + chapterName; }
       if (focusIdx == null) {
         const top = $('.album-layout').getBoundingClientRect().top + window.scrollY - 70;
         if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
       }
     }
-    const videos = focusIdx == null && (sameView ? albumState.videos : videoCount > 0 && !a.items.length);
-    albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE, videos, availableVideos };
+    const videos = focusIdx == null && pageNumber == null && (sameView ? albumState.videos : videoCount > 0 && !a.items.length);
+    albumState = { a, ch, filter: focusIdx != null || (clipView && sameView && clipPage !== albumState.clipPage) ? '' : sameView ? albumState.filter : '', shown: PAGE, videos, availableVideos, clipView, clipPage };
     $('#filterInput').value = albumState.filter;
     if (focusIdx != null) {
       const pos = currentList().findIndex(it => it.idx === +focusIdx);
@@ -1024,6 +1063,7 @@
   function currentList() {
     const { a, ch, filter } = albumState;
     let items = ch >= 0 ? a.groups[ch].allItems : a.ordered;
+    if (!filter && albumState.clipView) items = items.slice((albumState.clipPage - 1) * CLIPS_PER_PAGE, albumState.clipPage * CLIPS_PER_PAGE);
     if (filter) { const f = filter.toLowerCase(); items = items.filter(it => (it.n + ' ' + it.c + ' ' + it.t + ' ' + originalFor(a, it).text).toLowerCase().includes(f)); }
     return items;
   }
@@ -1053,16 +1093,18 @@
     }
     const items = currentList();
     const show = items.slice(0, albumState.shown);
-    $('#trackCount').textContent = filter ? `找到 ${items.length} 条` : `共 ${items.length} 条`;
+    $('#trackCount').textContent = albumState.clipView && !filter
+      ? '共 ' + a.ordered.length + ' 条'
+      : filter ? `找到 ${items.length} 条` : `共 ${items.length} 条`;
     let html = '', lastCh = null;
-    const showHead = a.groups.length > 1;
+    const showHead = a.groups.length > 1 && !usesClipPages(a);
     show.forEach((it, i) => {
       if (showHead && it.c !== lastCh) {
         const g = a.groups.find(g => g.name === it.c);
         html += `<div class="chapter-title">${esc(it.c || '其他')}<small>${g ? g.items.length + ' 讲' : ''}</small></div>`;
         lastCh = it.c;
       }
-      html += trackHTML(a, it, i + 1, filter);
+      html += trackHTML(a, it, i + 1 + (albumState.clipView && !filter ? (albumState.clipPage - 1) * CLIPS_PER_PAGE : 0), filter);
     });
     $('#trackList').innerHTML = html || '<div class="empty">没有找到相关讲次</div>';
     const lm = $('#loadMore');
@@ -1070,6 +1112,9 @@
       lm.innerHTML = `<button class="btn btn-ghost btn-sm">加载更多（还有 ${items.length - show.length} 条）</button>`;
       lm.firstChild.onclick = () => { albumState.shown += PAGE * 2; drawTracks(); };
       observeMore(lm);
+    } else if (albumState.clipView && !filter) {
+      const pager = $('.chapter-side .clip-catalog-pager');
+      lm.innerHTML = pager ? pager.outerHTML : '';
     } else lm.innerHTML = '';
     syncPlaying();
   }

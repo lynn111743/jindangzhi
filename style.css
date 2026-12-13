@@ -1375,3 +1375,53 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
   .reading-panel .reading-tools { align-items: flex-start; }
   .reading-dialog-body { padding-inline: 17px; }
 }
+
+.chapter-side h4 { letter-spacing: .12em; padding-left: 0; }
+.chapter-tree a > span:not(.chapter-lecture-number) { line-height: 1.5; }
+.chapter-tree summary > a { padding-block: 8px; }
+.chapter-tree .chapter-track a { align-items: start; }
+.chapter-tree .chapter-lecture-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.clip-catalog {
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface, var(--paper));
+  display: grid;
+  gap: 12px;
+}
+.clip-catalog-count, .clip-catalog-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.clip-catalog-count { color: var(--indigo-2); font-weight: 600; }
+.clip-catalog-count small { color: var(--ink-3); font-weight: 400; white-space: nowrap; }
+.clip-catalog-select { display: grid; gap: 5px; color: var(--ink-2); font-size: 14px; }
+.clip-catalog-select select {
+  width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  min-height: 40px;
+  padding: 5px 8px;
+  font: inherit;
+}
+.clip-catalog-pager a.badge, .clip-catalog-pager button.badge {
+  min-height: 34px;
+  flex: 1;
+  padding: 4px 8px;
+  font-size: 13px;
+  text-align: center;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+}
+.clip-catalog-pager button:disabled { opacity: .48; cursor: default; }
+#loadMore .clip-catalog-pager { justify-content: center; }
+#loadMore .clip-catalog-pager > * { flex: 0 0 auto; }
