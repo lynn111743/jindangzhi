@@ -1250,22 +1250,27 @@
       selection = group ? chapterDownloadSelection(group, album) : null;
       wholePackage = prebuilt;
       button.disabled = !selection?.entries.length && !prebuilt;
+      const count = selection?.entries.filter(entry => entry.name.startsWith('音频/')).length;
+      const videos = selection?.entries.filter(entry => entry.name.startsWith('视频/')).length;
+      const countLabel = prebuilt && album.playable.length ? '目录共 ' + album.playable.length + ' 讲'
+        : count ? '共 ' + count + ' 讲' : videos ? '共 ' + videos + ' 个视频' : '';
+      const showDetails = sizeLabel => { size.textContent = [countLabel, sizeLabel].filter(Boolean).join(' · '); };
       if (prebuilt) {
-        size.textContent = formatDownloadSize(prebuilt.size);
+        showDetails(formatDownloadSize(prebuilt.size));
       } else if (selection?.entries.length) {
         request = new AbortController();
         const { signal } = request;
-        size.textContent = '正在估算…';
+        showDetails('正在估算…');
         estimateChapterDownload(selection.entries, signal).then(result => {
           if (signal.aborted) return;
-          size.textContent = result.missing
+          showDetails(result.missing
             ? (result.bytes >= 1000 ? '约 ' + formatDownloadSize(result.bytes) + ' 起' : '大小待确认')
-            : '约 ' + formatDownloadSize(result.bytes);
+            : '约 ' + formatDownloadSize(result.bytes));
         }).catch(() => {
-          if (!signal.aborted) size.textContent = '大小待确认';
+          if (!signal.aborted) showDetails('大小待确认');
         });
       } else {
-        size.textContent = '';
+        showDetails('');
       }
     }
     if (groups.length > 1) {
