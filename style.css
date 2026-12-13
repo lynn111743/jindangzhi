@@ -1309,8 +1309,7 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 }
 
 
-.chapter-download-tools { display: flex; justify-content: flex-end; margin: 0 0 12px; }
-.chapter-download-tools[hidden], .chapter-download-dialog [hidden] { display: none; }
+.chapter-download-dialog [hidden] { display: none; }
 .chapter-download-dialog { width: min(470px, calc(100% - 28px)); border: 1px solid var(--line);
   color: var(--ink); background: var(--paper); padding: 21px; }
 .chapter-download-dialog::backdrop { background: rgba(25,22,17,.48); }
@@ -1318,3 +1317,31 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 .chapter-download-dialog p { margin: 10px 0; overflow-wrap: anywhere; }
 .chapter-download-dialog progress { display: block; width: 100%; accent-color: var(--cinnabar); }
 .chapter-download-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+
+.download-album + .download-album { border-top: 1px solid var(--line); }
+.download-album > summary {
+  min-height: 48px; padding: 13px 18px; cursor: pointer; list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.download-album > summary::-webkit-details-marker { display: none; }
+.download-album > summary::after {
+  content: ''; width: 8px; height: 8px; flex: none; margin-right: 4px;
+  border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg);
+}
+.download-album[open] > summary { color: var(--cinnabar); }
+.download-album[open] > summary::after { transform: rotate(225deg); }
+.download-panel { padding: 0 18px 16px; }
+.download-chapter-controls { display: flex; align-items: end; gap: 12px; }
+.download-chapter-controls label { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.download-chapter-controls select {
+  width: 100%; min-height: 44px; font: inherit; color: var(--ink);
+  padding: 7px 10px; background: var(--paper); border: 1px solid var(--line);
+}
+.download-chapter-controls .btn { min-height: 44px; flex: none; }
+.download-chapter-controls .btn:disabled { opacity: .5; cursor: default; transform: none; }
+.download-panel .download-package { justify-content: flex-start; flex-direction: row; margin-top: 10px; }
+.download-panel .download-package[hidden] { display: none; }
+@media (max-width: 540px) {
+  .download-chapter-controls { flex-wrap: wrap; }
+  .download-chapter-controls label { flex-basis: 100%; }
+}

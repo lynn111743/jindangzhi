@@ -856,7 +856,6 @@
               <label class="filter">${ICON.search}<input id="filterInput" type="search" placeholder="在本部中查找讲次……"></label>
               <span class="count" id="trackCount"></span>
             </div>
-            <div class="chapter-download-tools" id="chapterDownload" hidden></div>
             <div id="audioTrackGroup">
               <div class="track-list" id="trackList"></div>
               <div class="load-more" id="loadMore"></div>
@@ -888,7 +887,6 @@
     const videos = focusIdx == null && (sameView ? albumState.videos : videoCount > 0 && !a.items.length);
     albumState = { a, ch, filter: focusIdx != null ? '' : sameView ? albumState.filter : '', shown: PAGE, videos, availableVideos };
     $('#filterInput').value = albumState.filter;
-    renderChapterDownload();
     if (focusIdx != null) {
       const pos = currentList().findIndex(it => it.idx === +focusIdx);
       if (pos >= 0) albumState.shown = Math.max(PAGE, pos + 10);
@@ -912,7 +910,7 @@
     let audioCount = 0;
     const entries = [], usedPaths = new Set(), addedUrls = new Set(), sharedText = new Set();
     const readingOrigin = COLLECTION_R2 + '/';
-    const title = group.name ? group.name.split(CHAPTER_SEP).join(' · ') : '未分篇章';
+    const title = group.wholeAlbum ? '' : group.name ? group.name.split(CHAPTER_SEP).join(' · ') : '未分篇章';
     function uniquePath(folder, title, extension) {
       let name = folder + '/' + chapterPackName(title) + extension;
       for (let copy = 2; usedPaths.has(name.toLowerCase()); copy++) {
@@ -963,11 +961,15 @@
       for (const picture of item.i || []) addAsset(imgUrl(album, picture), '图片', picture);
     }
     for (const file of album.materials || []) {
-      if ((file.chapter || '') === group.name || (file.chapter || '').startsWith(group.name + CHAPTER_SEP)) {
+      if (group.wholeAlbum || (file.chapter || '') === group.name || (file.chapter || '').startsWith(group.name + CHAPTER_SEP)) {
         addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video');
       }
     }
-    return { title, filename: chapterPackName(album.title + ' · ' + title) + '.zip', entries, audioCount };
+    if (group.wholeAlbum) {
+      for (const pdf of [album.pdf, ...album.pdfs]) if (pdf) addAsset(pdf.u, '文字', pdf.n);
+    }
+    const filename = chapterPackName([album.title, title].filter(Boolean).join(' · ')) + '.zip';
+    return { filename, entries, audioCount };
   }
 
   function loadChapterPack() {
@@ -985,61 +987,6 @@
     }
     return chapterPackAssets;
   }
-
-  function renderChapterDownload() {
-    const slot = $('#chapterDownload');
-    const { a, ch } = albumState;
-    const group = a.groups[ch] || (!$('#chSide .chapter-all') && a.groups.length === 1 ? a.groups[0] : null);
-    slot.replaceChildren();
-    slot.hidden = true;
-    if (!group) {
-      const chapter = $('#chSide .chapter-tree a');
-      if (!chapter) return;
-      const choose = document.createElement('button');
-      choose.type = 'button';
-      choose.className = 'btn btn-ghost';
-      choose.textContent = '选择篇章下载';
-      choose.onclick = () => {
-        const mobileTree = $('.tree-mobile > details');
-        if (mobileTree.getClientRects().length) {
-          mobileTree.open = true;
-          mobileTree.scrollIntoView({ block: 'start' });
-          mobileTree.querySelector('.chapter-tree a')?.focus({ preventScroll: true });
-        } else {
-          chapter.scrollIntoView({ block: 'nearest' });
-          chapter.focus({ preventScroll: true });
-        }
-      };
-      slot.append(choose);
-      slot.hidden = false;
-      return;
-    }
-    const selection = chapterDownloadSelection(group, a);
-    if (!selection.entries.length) return;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn btn-primary';
-    button.textContent = (group.name.includes(CHAPTER_SEP) ? '下载本节' : '下载本篇') +
-      (selection.audioCount ? '（' + selection.audioCount + ' 讲）' : '');
-    slot.append(button);
-    slot.hidden = false;
-    button.onclick = async () => {
-      if (chapterPackBusy) return;
-      chapterPackBusy = true;
-      button.disabled = true;
-      try {
-        await loadChapterPack();
-        await window.JDZChapterPack.start(selection.filename, selection.entries);
-      } catch (error) {
-        toast(error.message || '打包失败，请稍后再试。');
-      } finally {
-        chapterPackBusy = false;
-        button.disabled = false;
-      }
-    };
-  }
-
 
   function focusTrackElement(el) {
     $$('#trackList .track.focus-hit').forEach(x => x.classList.remove('focus-hit'));
@@ -1189,45 +1136,115 @@
 
   function renderDownloads() {
     document.title = '下载 · ' + (D.site.title || '以法相見');
-    const available = visibleAlbums.filter(album => album.playable.length || albumVideos(album).length);
+    const available = visibleAlbums.filter(album =>
+      album.items.length || album.materials.length || album.pdf || album.pdfs.length);
     const grouped = FOUR_CATS.map(category => {
       const entries = available.filter(album => album.cat === category);
       return `<section class="download-group" aria-label="${esc(category)}">
         <h2>${esc(category)}</h2>
-        ${entries.length ? `<div class="track-list">${entries.map(album => {
-          const href = '#/a/' + enc(album.id.replace(/^jindangzhi_/, 'yifaxiangjian_'));
-          return `<div class="track"><div class="track-row download-row">
-            <div class="track-main"><a class="track-name" href="${href}">${esc(album.title)}</a></div>
-            <div class="download-package" data-package-id="${esc(album.id)}"><span>查询文件包…</span></div>
-          </div></div>`;
-        }).join('')}</div>` : '<p class="download-meta">暂无合集</p>'}
+        ${entries.length ? `<div class="track-list">${entries.map(album => `
+          <details class="download-album" name="download-album" data-album="${esc(album.id)}">
+            <summary><span>${esc(album.title)}</span></summary>
+            <div class="download-panel">
+              <div class="download-chapter-controls"></div>
+              <div class="download-package" data-package-id="${esc(album.id)}" hidden></div>
+            </div>
+          </details>`).join('')}</div>` : '<p class="download-meta">暂无合集</p>'}
       </section>`;
     }).join('');
     app.innerHTML = `<div class="page-enter">
       ${pageHead([['#/', '首页']], '下载')}
       <div class="section"><div class="wrap download-catalog">${grouped}</div></div>
     </div>`;
-    const rows = $$('.download-package');
-    const update = (catalog, unavailable) => {
-      rows.forEach(row => {
-        const entry = Object.hasOwn(catalog, row.dataset.packageId) ? catalog[row.dataset.packageId] : null;
-        const url = typeof entry?.url === 'string' && entry.url.startsWith('/media/packages/') ? entry.url : '';
-        if (!url || !(entry.size > 0)) {
-          row.textContent = unavailable ? '暂时无法获取' : '暂无整包';
-          return;
-        }
-        const size = entry.size >= 1e9 ? (entry.size / 1e9).toFixed(1) + ' GB' : (entry.size / 1e6).toFixed(1) + ' MB';
-        row.innerHTML = `<span class="download-meta">${size}</span><a class="badge" href="${esc(COLLECTION_R2 + url)}" download>${entry.includesMaterials ? '整包下载' : '音视频包'}</a>`;
+
+    for (const panel of $$('.download-album', app)) {
+      panel.addEventListener('toggle', () => {
+        if (panel.open) prepareDownloadPanel(panel, albumById[panel.dataset.album]);
       });
-    };
-    fetch(COLLECTION_R2 + '/media/packages/catalog.json', {cache:'no-cache'})
-      .then(response => {
-        if (!response.ok) throw new Error('Could not load package catalog');
-        return response.json();
-      })
-      .then(catalog => update(catalog || {}, false))
-      .catch(() => update({}, true));
+    }
+
+    const rows = $$('.download-package', app);
+    fetch(COLLECTION_R2 + '/media/packages/catalog.json', { cache: 'no-cache' })
+      .then(response => response.ok ? response.json() : null)
+      .then(catalog => {
+        if (!catalog) return;
+        for (const row of rows) {
+          const entry = Object.hasOwn(catalog, row.dataset.packageId) ? catalog[row.dataset.packageId] : null;
+          const url = typeof entry?.url === 'string' && entry.url.startsWith('/media/packages/') ? entry.url : '';
+          if (!url || !(entry.size > 0)) continue;
+          const size = entry.size >= 1e9 ? (entry.size / 1e9).toFixed(1) + ' GB' : (entry.size / 1e6).toFixed(1) + ' MB';
+          row.innerHTML = `<a class="badge" href="${esc(COLLECTION_R2 + url)}" download>${entry.includesMaterials ? '整包下载' : '音视频包'}</a><span class="download-meta">${size}</span>`;
+          row.hidden = false;
+        }
+      }).catch(() => {});
   }
+
+  function prepareDownloadPanel(panel, album) {
+    const controls = $('.download-chapter-controls', panel);
+    if (controls.childElementCount) return;
+    const materialPaths = (album.materials || []).map(file => file.chapter);
+    const paths = chapterOrder(album.groups.map(group => group.name).concat(materialPaths));
+    const byName = new Map(album.groups.map(group => [group.name, group]));
+    const groups = paths.map(name => byName.get(name) || { name, allItems: [] }).filter(group =>
+      group.allItems.length || materialPaths.some(path => path === group.name || path?.startsWith(group.name + CHAPTER_SEP))
+    );
+    if (!groups.length) {
+      groups.push({ name: '', allItems: album.ordered, wholeAlbum: true });
+    } else if (byName.has('') || materialPaths.some(path => !path)) {
+      groups.push(byName.get('') || { name: '', allItems: [] });
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-primary';
+    let selection;
+    function selectGroup(group) {
+      const action = group.wholeAlbum ? '下载本合集' : group.name.includes(CHAPTER_SEP) ? '下载本节' : '下载本篇';
+      selection = chapterDownloadSelection(group, album);
+      button.textContent = action + (selection.audioCount ? '（' + selection.audioCount + ' 讲）' : '');
+      button.disabled = !selection.entries.length;
+    }
+    if (groups.length > 1) {
+      const label = document.createElement('label');
+      label.textContent = '选择篇章或小节';
+      const select = document.createElement('select');
+      select.add(new Option('请选择', ''));
+      groups.forEach((group, index) => select.add(new Option(
+        group.name ? group.name.split(CHAPTER_SEP).join(' › ') : '未分篇章', String(index)
+      )));
+      select.onchange = () => {
+        if (select.value === '') {
+          selection = null;
+          button.textContent = '打包下载';
+          button.disabled = true;
+        } else {
+          selectGroup(groups[Number(select.value)]);
+        }
+      };
+      select.onchange();
+      label.append(select);
+      controls.append(label);
+    } else {
+      selectGroup(groups[0]);
+    }
+    controls.append(button);
+    button.onclick = async () => {
+      if (chapterPackBusy || !selection?.entries.length) return;
+      const pack = selection;
+      chapterPackBusy = true;
+      button.disabled = true;
+      try {
+        await loadChapterPack();
+        await window.JDZChapterPack.start(pack.filename, pack.entries);
+      } catch (error) {
+        toast(error.message || '打包失败，请稍后再试。');
+      } finally {
+        chapterPackBusy = false;
+        button.disabled = !selection?.entries.length;
+      }
+    };
+  }
+
 
   function trackHTML(a, it, no, q) {
     const label = originalLabel(a);
