@@ -1341,3 +1341,37 @@ body:not(.paused) .ctrl.play .i-pause { display: block; fill: none; }
 
 .download-action { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .download-size { color: var(--ink-3); font-size: 14px; white-space: nowrap; }
+
+/* 讲记阅读区 */
+[data-reading-pane="transcript"], .reading-dialog-body {
+  font-family: var(--kai);
+  font-size: clamp(17px, 1.6vw, 20px);
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+[data-reading-pane="transcript"] > *, .reading-dialog-body > * {
+  max-width: 42em;
+  margin-inline: auto;
+}
+[data-reading-pane="transcript"] :is(.reading-paragraph, .reading-quote, .reading-heading),
+.reading-dialog-body :is(.reading-paragraph, .reading-quote, .reading-heading) {
+  margin-block: 0 1.15em;
+}
+[data-reading-pane="transcript"] .reading-heading, .reading-dialog-body .reading-heading {
+  margin-block-start: 1.35em;
+  font-size: 1.16em;
+  color: var(--indigo-2);
+  font-weight: 600;
+  line-height: 1.55;
+}
+[data-reading-pane="transcript"] .reading-quote, .reading-dialog-body .reading-quote {
+  padding: .65em .9em;
+  border-inline-start: 3px solid var(--gold);
+  background: var(--paper-2);
+  color: var(--indigo-2);
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .reading-panel .reading-tools { align-items: flex-start; }
+  .reading-dialog-body { padding-inline: 17px; }
+}
