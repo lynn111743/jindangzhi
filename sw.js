@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jdz-site-v4';
+const CACHE_NAME = 'jdz-site-v5';
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -7,7 +7,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('jdz-site-') && k !== CACHE_NAME).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -46,11 +46,12 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       caches.open(CACHE_NAME).then(cache =>
         cache.match(req).then(cached => {
-          const net = fetch(req, { cache: 'no-cache' }).then(res => {
-            if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
+          const net = fetch(req, { cache: 'no-cache' }).then(async res => {
+            if (res && res.ok && res.type === 'basic') await cache.put(req, res.clone()).catch(() => {});
             return res;
           });
           if (!cached) return net;
+          event.waitUntil(net.catch(() => {}));
           const timeout = new Promise(resolve => setTimeout(() => resolve(cached), 2500));
           return Promise.race([net.catch(() => cached), timeout]);
         })

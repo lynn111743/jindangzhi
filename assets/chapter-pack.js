@@ -67,14 +67,17 @@
     return { dialog, status, progress, button, save, controller };
   }
 
-  async function createArchive(name, entries, target, onProgress, signal) {
-    const temp = target ? null : await temporaryFile();
-    const stream = target ? await target.createWritable() : temp?.stream;
+  async function createArchive(entries, onProgress, signal) {
+    const temp = await temporaryFile();
+    const stream = temp?.stream;
+    const checkCancelled = () => {
+      if (signal.aborted) throw new DOMException('Download cancelled', 'AbortError');
+    };
     const chunks = [];
     let written = 0;
     const output = new WritableStream({
       async write(chunk) {
-        signal.throwIfAborted();
+        checkCancelled();
         written += chunk.byteLength;
         if (stream) await stream.write(chunk);
         else {
@@ -88,7 +91,7 @@
     const omissions = [];
     try {
       for (let index = 0; index < entries.length; index++) {
-        signal.throwIfAborted();
+        checkCancelled();
         const entry = entries[index];
         onProgress(index, entries.length, entry.name);
         if (entry.text !== undefined) {
@@ -114,10 +117,10 @@
         await zip.add('未能下载的配套资料.txt',
           new window.zip.TextReader(omissions.join('\n\n')), { signal });
       }
-      signal.throwIfAborted();
+      checkCancelled();
       await zip.close();
       return {
-        file: target ? null : temp ? await temp.file() : new Blob(chunks, { type: ZIP_TYPE }),
+        file: temp ? await temp.file() : new Blob(chunks, { type: ZIP_TYPE }),
         remove: temp?.remove,
         omissions: omissions.length
       };
@@ -128,7 +131,7 @@
     }
   }
 
-  async function start(name, entries, target) {
+  async function start(name, entries) {
     const ui = downloadDialog(name);
     const signal = ui.controller.signal;
     ui.status.textContent = '正在准备文件…';
@@ -139,11 +142,11 @@
         ui.progress.value = index;
         ui.status.textContent = (index + 1) + ' / ' + count + ' · ' + filename.split('/').pop();
       };
-      const result = await createArchive(name, entries, target, onProgress, signal);
+      const result = await createArchive(entries, onProgress, signal);
       ui.progress.value = entries.length;
       ui.status.textContent = result.omissions
         ? '已打包。部分配套资料无法读取，清单已放进 ZIP。'
-        : target ? 'ZIP 已保存。' : '已打包，点击下方保存。';
+        : '已打包，点击下方保存。';
       if (result.file) {
         const objectURL = URL.createObjectURL(result.file);
         let requested = false;

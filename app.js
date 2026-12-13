@@ -900,7 +900,7 @@
       if (el) { focusTrackElement(el); }
     }
   }
-  const CHAPTER_DOWNLOAD_VERSION = '20261213-chapter1';
+  const CHAPTER_DOWNLOAD_VERSION = '20261213-chapter2';
   let chapterPackAssets;
   let chapterPackBusy = false;
 
@@ -912,7 +912,7 @@
     let audioCount = 0;
     const entries = [], usedPaths = new Set(), addedUrls = new Set(), sharedText = new Set();
     const readingOrigin = COLLECTION_R2 + '/';
-    const title = group.name.replaceAll(CHAPTER_SEP, ' · ');
+    const title = group.name ? group.name.split(CHAPTER_SEP).join(' · ') : '未分篇章';
     function uniquePath(folder, title, extension) {
       let name = folder + '/' + chapterPackName(title) + extension;
       for (let copy = 2; usedPaths.has(name.toLowerCase()); copy++) {
@@ -963,7 +963,7 @@
       for (const picture of item.i || []) addAsset(imgUrl(album, picture), '图片', picture);
     }
     for (const file of album.materials || []) {
-      if (file.chapter === group.name || (file.chapter || '').startsWith(group.name + CHAPTER_SEP)) {
+      if ((file.chapter || '') === group.name || (file.chapter || '').startsWith(group.name + CHAPTER_SEP)) {
         addAsset(file.url, file.kind === 'video' ? '视频' : file.kind === 'image' ? '图片' : '文字', file.name, file.kind === 'video');
       }
     }
@@ -989,16 +989,37 @@
   function renderChapterDownload() {
     const slot = $('#chapterDownload');
     const { a, ch } = albumState;
-    const group = a.groups[ch];
+    const group = a.groups[ch] || (!$('#chSide .chapter-all') && a.groups.length === 1 ? a.groups[0] : null);
     slot.replaceChildren();
     slot.hidden = true;
-    if (!group?.name) return;
+    if (!group) {
+      const chapter = $('#chSide .chapter-tree a');
+      if (!chapter) return;
+      const choose = document.createElement('button');
+      choose.type = 'button';
+      choose.className = 'btn btn-ghost';
+      choose.textContent = '选择篇章下载';
+      choose.onclick = () => {
+        const mobileTree = $('.tree-mobile > details');
+        if (mobileTree.getClientRects().length) {
+          mobileTree.open = true;
+          mobileTree.scrollIntoView({ block: 'start' });
+          mobileTree.querySelector('.chapter-tree a')?.focus({ preventScroll: true });
+        } else {
+          chapter.scrollIntoView({ block: 'nearest' });
+          chapter.focus({ preventScroll: true });
+        }
+      };
+      slot.append(choose);
+      slot.hidden = false;
+      return;
+    }
     const selection = chapterDownloadSelection(group, a);
     if (!selection.entries.length) return;
 
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'btn btn-ghost';
+    button.className = 'btn btn-primary';
     button.textContent = (group.name.includes(CHAPTER_SEP) ? '下载本节' : '下载本篇') +
       (selection.audioCount ? '（' + selection.audioCount + ' 讲）' : '');
     slot.append(button);
@@ -1008,18 +1029,8 @@
       chapterPackBusy = true;
       button.disabled = true;
       try {
-        let target = null;
-        if (typeof window.showSaveFilePicker === 'function') {
-          try {
-            target = await window.showSaveFilePicker({ suggestedName: selection.filename,
-              types: [{ description: 'ZIP 压缩包', accept: { 'application/zip': ['.zip'] } }] });
-          } catch (error) {
-            if (error.name === 'AbortError') return;
-            if (error.name !== 'SecurityError' && error.name !== 'NotAllowedError') throw error;
-          }
-        }
         await loadChapterPack();
-        await window.JDZChapterPack.start(selection.filename, selection.entries, target);
+        await window.JDZChapterPack.start(selection.filename, selection.entries);
       } catch (error) {
         toast(error.message || '打包失败，请稍后再试。');
       } finally {
